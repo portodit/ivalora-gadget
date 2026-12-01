@@ -79,9 +79,8 @@ function useFormatPrice() {
 const WARRANTY_SHORT: Record<string, string> = {
   resmi_bc: "Resmi BC",
   ibox: "Resmi iBox",
-  inter: "Inter",
-  whitelist: "Whitelist",
   digimap: "Digimap",
+  blibli: "Blibli",
 };
 
 // ── Bonus Accordion Component ─────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import { ThemeToggle } from "./ThemeToggle";
 const navLinks = [
   { label: "Beranda", labelEn: "Home", href: "/" },
   { label: "Katalog", labelEn: "Catalog", href: "/katalog" },
+  { label: "Trade-In", labelEn: "Trade-In", href: "/trade-in" },
 ];
 
 interface PublicNavbarProps {

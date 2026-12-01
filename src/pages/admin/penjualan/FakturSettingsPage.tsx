@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import ReactMarkdown from "react-markdown";
+import DOMPurify from "dompurify";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, Upload, Trash2, Plus, X, Eye, Code, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -987,9 +988,13 @@ export default function FakturSettingsPage() {
                           const raw = typeof settings.terms_json === "string" ? settings.terms_json : "";
                           const isHtml = /<[a-z][\s\S]*>/i.test(raw);
                           if (isHtml) {
+                            const sanitized = DOMPurify.sanitize(raw, {
+                              ALLOWED_TAGS: ["h2", "h3", "p", "ul", "ol", "li", "strong", "em", "br", "hr", "blockquote", "a"],
+                              ALLOWED_ATTR: ["href", "target"],
+                            });
                             return (
                               <div
-                                dangerouslySetInnerHTML={{ __html: raw }}
+                                dangerouslySetInnerHTML={{ __html: sanitized }}
                                 className="invoice-terms-content prose prose-sm max-w-none"
                                 style={{ fontSize: `${settings.font_terms_size}px`, color: "#374151", lineHeight: "1.7" }}
                               />

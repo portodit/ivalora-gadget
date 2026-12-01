@@ -27,6 +27,7 @@ import {
   STORAGE_OPTIONS,
   WATCH_SIZE_OPTIONS,
   FIXED_RESMI_CATEGORIES,
+  FIXED_RESMI_WARRANTY,
   HAS_STORAGE_CATEGORIES,
   HAS_COLOR_CATEGORIES,
   HAS_SIZE_CATEGORIES,
@@ -34,6 +35,7 @@ import {
   ProductCategory,
   WarrantyType,
   WARRANTY_LABELS,
+  WARRANTY_LABELS_LONG,
 } from "@/lib/admin/produk/master-products";
 import type { WarrantyLabel } from "@/components/admin/produk/WarrantyLabelModal";
 
@@ -69,19 +71,16 @@ export function ProductFormModal({ open, onClose, onSuccess, editProduct, isUsed
   const hasWarrantyOptions = activeWarrantyLabels.length > 0;
   const warrantyOptions = hasWarrantyOptions
     ? activeWarrantyLabels
-    : Object.entries(WARRANTY_LABELS)
-        .filter(([key]) => key !== "resmi_bc" && key !== "ibox" && key !== "inter" && key !== "whitelist" && key !== "digimap")
-        .concat(Object.entries(WARRANTY_LABELS).filter(([key]) => ["resmi_bc", "ibox", "inter", "whitelist", "digimap"].includes(key)))
-        .map(([key, label], idx) => ({
-          id: key,
-          key,
-          label,
-          description: null,
-          is_active: true,
-          sort_order: idx,
-          created_at: "",
-          updated_at: "",
-        }));
+    : Object.entries(WARRANTY_LABELS).map(([key, label], idx) => ({
+        id: key,
+        key,
+        label,
+        description: null,
+        is_active: true,
+        sort_order: idx,
+        created_at: "",
+        updated_at: "",
+      }));
 
   const { register, handleSubmit, setValue, watch, reset, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -138,11 +137,11 @@ export function ProductFormModal({ open, onClose, onSuccess, editProduct, isUsed
   const showSize = HAS_SIZE_CATEGORIES.includes(watchedCategory);
   const isAccessory = watchedCategory === "accessory";
 
-  // Auto-set warranty to "resmi" for fixed-resmi categories
+  // Auto-set garansi tetap untuk kategori tanpa varian garansi
   useEffect(() => {
     if (isFixedResmi && !coreFieldsReadOnly) {
-      setValue("warranty_type", "resmi");
-    } else if (!isFixedResmi && !coreFieldsReadOnly && (watchedWarranty === "resmi")) {
+      setValue("warranty_type", FIXED_RESMI_WARRANTY);
+    } else if (!isFixedResmi && !coreFieldsReadOnly && (watchedWarranty === FIXED_RESMI_WARRANTY)) {
       setValue("warranty_type", "resmi_bc");
     }
   }, [watchedCategory, isFixedResmi, coreFieldsReadOnly, setValue]);
@@ -175,7 +174,7 @@ export function ProductFormModal({ open, onClose, onSuccess, editProduct, isUsed
       }
 
       if (FIXED_RESMI_CATEGORIES.includes(category)) {
-        warranty_type = "resmi";
+        warranty_type = FIXED_RESMI_WARRANTY;
       } else if (!isAccessory) {
         warranty_type = data.warranty_type || null;
       }
@@ -427,7 +426,7 @@ export function ProductFormModal({ open, onClose, onSuccess, editProduct, isUsed
             ) : isFixedResmi ? (
               <div className="h-10 flex items-center gap-2 px-3 rounded-md border bg-muted text-sm">
                 <Lock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                <span className="text-foreground font-medium">Resmi</span>
+                <span className="text-foreground font-medium">{WARRANTY_LABELS_LONG[FIXED_RESMI_WARRANTY]}</span>
                 <span className="text-xs text-muted-foreground ml-auto">tidak bisa diubah</span>
               </div>
             ) : (
@@ -436,9 +435,7 @@ export function ProductFormModal({ open, onClose, onSuccess, editProduct, isUsed
                   <SelectValue placeholder="Pilih tipe" />
                 </SelectTrigger>
                 <SelectContent>
-                  {warrantyOptions
-                    .filter((w) => w.key !== "resmi")
-                    .map((w) => (
+                  {warrantyOptions.map((w) => (
                       <SelectItem key={w.key} value={w.key}>{w.label}</SelectItem>
                     ))}
                 </SelectContent>

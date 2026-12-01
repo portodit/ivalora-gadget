@@ -489,9 +489,7 @@ export default function KatalogPage() {
     // Find all master products matching this series + warranty group
     const matchingWTypes: string[] = [];
     if (wGroup === "RESMI BEACUKAI") matchingWTypes.push("resmi_bc");
-    else if (wGroup === "RESMI INDONESIA") matchingWTypes.push("digimap", "ibox", "resmi");
-    else if (wGroup === "INTER") matchingWTypes.push("inter");
-    else if (wGroup === "WHITELIST") matchingWTypes.push("whitelist");
+    else if (wGroup === "RESMI INDONESIA") matchingWTypes.push("digimap", "ibox", "blibli");
 
     const matchingMasters = masterProducts.filter(m =>
       m.series === series && (matchingWTypes.length === 0 || matchingWTypes.includes(m.warranty_type))
@@ -543,9 +541,7 @@ export default function KatalogPage() {
   // Helper: get warranty group label
   function getWarrantyGroup(wt: string | null): string {
     if (wt === "resmi_bc") return "RESMI BEACUKAI";
-    if (wt === "digimap" || wt === "ibox" || wt === "resmi") return "RESMI INDONESIA";
-    if (wt === "inter") return "INTER";
-    if (wt === "whitelist") return "WHITELIST";
+    if (wt === "digimap" || wt === "ibox" || wt === "blibli") return "RESMI INDONESIA";
     return "LAINNYA";
   }
 
@@ -658,9 +654,7 @@ export default function KatalogPage() {
     if (!series || !wGroup) return;
     const matchingWTypes: string[] = [];
     if (wGroup === "RESMI BEACUKAI") matchingWTypes.push("resmi_bc");
-    else if (wGroup === "RESMI INDONESIA") matchingWTypes.push("digimap", "ibox", "resmi");
-    else if (wGroup === "INTER") matchingWTypes.push("inter");
-    else if (wGroup === "WHITELIST") matchingWTypes.push("whitelist");
+    else if (wGroup === "RESMI INDONESIA") matchingWTypes.push("digimap", "ibox", "blibli");
     masterProducts.filter(m => m.series === series && (matchingWTypes.length === 0 || matchingWTypes.includes(m.warranty_type))).forEach(m => catalogMasterIds.add(m.id));
   });
   const stats = {

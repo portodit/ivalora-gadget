@@ -14,7 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  ChevronLeft, Star, Eye, Store, Globe, ShoppingCart, Camera,
+  ChevronLeft, ChevronRight, Star, Eye, Store, Globe, ShoppingCart, Camera,
   X, Package, Loader2, Trash2, Plus, GripVertical, ExternalLink,
   Tag, Truck, FileText, Image as ImageIcon,
   Barcode, MapPin,
@@ -93,7 +93,7 @@ function ImageUploadBox({
   return (
     <div className="space-y-1.5">
       {label && <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{label}</p>}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-xs font-medium text-muted-foreground">{hint}</p>}
       <div
         className={cn(
           "relative border-2 border-dashed rounded-xl overflow-hidden bg-muted/30 flex items-center justify-center cursor-pointer hover:bg-muted/50 transition-colors",
@@ -174,6 +174,7 @@ interface StockAggregate {
   no_minus: number;
   minus: number;
   min_price: number | null;
+    max_price: number | null;
 }
 
 function formatRupiah(n: number | null | undefined) {
@@ -198,6 +199,7 @@ export default function KatalogFormPage() {
   const isSuperAdmin = role === "super_admin";
 
   const [loading, setLoading] = useState(true);
+  const [showVariants, setShowVariants] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Branch data
@@ -223,7 +225,7 @@ export default function KatalogFormPage() {
   const [promoLabel, setPromoLabel] = useState("");
   const [promoLabel2, setPromoLabel2] = useState("");
   const [thumbnail, setThumbnail] = useState<string | null>(null);
-  const [gallery, setGallery] = useState<(string | null)[]>([null, null, null, null, null, null, null, null]);
+  const [gallery, setGallery] = useState<(string | null)[]>([null, null, null, null, null]);
   const [publishPos, setPublishPos] = useState(false);
   const [publishWeb, setPublishWeb] = useState(false);
   const [publishMarket, setPublishMarket] = useState(false);
@@ -260,9 +262,7 @@ export default function KatalogFormPage() {
   // Helper: get warranty group label
   function getWarrantyGroup(wt: string | null): string {
     if (wt === "resmi_bc") return "RESMI BEACUKAI";
-    if (wt === "digimap" || wt === "ibox" || wt === "resmi") return "RESMI INDONESIA";
-    if (wt === "inter") return "INTER";
-    if (wt === "whitelist") return "WHITELIST";
+    if (wt === "digimap" || wt === "ibox" || wt === "blibli") return "RESMI INDONESIA";
     return "LAINNYA";
   }
 
@@ -270,8 +270,6 @@ export default function KatalogFormPage() {
   function getWarrantyCategoryFromGroup(group: string | null): WarrantyCategory | null {
     if (group === "RESMI BEACUKAI") return "resmi_bc";
     if (group === "RESMI INDONESIA") return "resmi_indonesia";
-    if (group === "INTER") return "inter";
-    if (group === "WHITELIST") return "whitelist";
     return null;
   }
 
@@ -301,15 +299,26 @@ export default function KatalogFormPage() {
     async function fetchData() {
       setLoading(true);
       try {
-        const [masterRes, stockRes, bonusRes, warrantyRes, branchRes] = await Promise.all([
-          db.from("master_products").select("*").eq("is_active", true).is("deleted_at", null),
-          db.from("stock_units").select("product_id, selling_price, condition_status").eq("stock_status", "available"),
+        // Step 1: Load branches first (needed for stock filter)
+        const branchRes = await db.from("branches").select("id, name, code, city").eq("is_active", true);
+        const branchList = (branchRes.data ?? []) as { id: string; name: string; code: string; city: string | null }[];
+        setBranches(branchList);
+
+        // Step 2: Fetch all other data in parallel with proper filters
+        const branchId = selectedBranchId || (branchList[0]?.id ?? null);
+
+        // Optimized queries - only needed columns, with branch filter for stock
+        const [masterRes, stockRes, bonusRes, warrantyRes] = await Promise.all([
+          db.from("master_products").select("id, series, warranty_type, category, storage_gb, color, is_active")
+            .eq("is_active", true).is("deleted_at", null).order("series"),
+          branchId
+            ? db.from("stock_units").select("product_id, selling_price, condition_status")
+                .eq("stock_status", "available").eq("branch_id", branchId)
+            : db.from("stock_units").select("product_id, selling_price, condition_status")
+                .eq("stock_status", "available"),
           db.from("bonus_items").select("id, name, description, icon").eq("is_active", true).order("sort_order"),
           db.from("warranty_labels").select("key, label").eq("is_active", true).order("sort_order"),
-          db.from("branches").select("id, name, code, city").eq("is_active", true),
         ]);
-
-        setBranches((branchRes.data ?? []) as { id: string; name: string; code: string; city: string | null }[]);
 
         const wMap: Record<string, string> = {};
         for (const w of (warrantyRes.data ?? [])) wMap[w.key] = w.label;
@@ -323,13 +332,16 @@ export default function KatalogFormPage() {
         const aggMap: Record<string, StockAggregate> = {};
         for (const unit of rawStock) {
           if (!aggMap[unit.product_id]) {
-            aggMap[unit.product_id] = { product_id: unit.product_id, total: 0, no_minus: 0, minus: 0, min_price: null };
+            aggMap[unit.product_id] = { product_id: unit.product_id, total: 0, no_minus: 0, minus: 0, min_price: null, max_price: null };
           }
           const a = aggMap[unit.product_id];
           a.total++;
           if (unit.condition_status === "no_minus") a.no_minus++; else a.minus++;
           const p = Number(unit.selling_price);
-          if (p > 0) a.min_price = a.min_price === null ? p : Math.min(a.min_price, p);
+          if (p > 0) {
+            a.min_price = a.min_price === null ? p : Math.min(a.min_price, p);
+            a.max_price = a.max_price === null ? p : Math.max(a.max_price, p);
+          }
         }
 
         setStockAgg(Object.values(aggMap));
@@ -367,7 +379,7 @@ export default function KatalogFormPage() {
             setPromoLabel2(catData.promo_badge ?? "");
             setThumbnail(catData.thumbnail_url);
             const g = [...(catData.gallery_urls ?? [])];
-            while (g.length < 8) g.push(null);
+            while (g.length < 5) g.push(null);
             setGallery(g.slice(0, 8) as (string | null)[]);
             setPublishPos(catData.publish_to_pos);
             setPublishWeb(catData.publish_to_web);
@@ -669,7 +681,7 @@ export default function KatalogFormPage() {
 
   return (
     <DashboardLayout pageTitle={isEdit ? "Edit Katalog" : "Tambah Katalog"}>
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="max-w-[1320px] mx-auto space-y-6">
 
         {/* Header */}
         <div className="flex items-center gap-4">
@@ -683,7 +695,7 @@ export default function KatalogFormPage() {
             <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
               {isEdit ? "Edit Produk Katalog" : "Tambah Produk ke Katalog"}
             </h2>
-            <p className="text-base text-muted-foreground mt-0.5">
+            <p className="text-base font-medium text-muted-foreground mt-0.5">
               {(() => {
                 const branch = branches.find(b => b.id === selectedBranchId);
                 if (isEdit) return "Perbarui informasi produk yang tampil di katalog.";
@@ -696,23 +708,74 @@ export default function KatalogFormPage() {
 
         {/* Section: Pilih Kategori & Seri Produk */}
         <Section title="Pilih Produk">
-          {isEdit ? (
-            <div className="rounded-xl bg-muted/50 border border-border p-4 flex items-center gap-3">
-              <Package className="w-5 h-5 shrink-0 text-blue-600" />
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-base">{selectedGroupData?.series ?? "Memuat..."}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                    {selectedGroupData?.warrantyGroup ?? "—"}
-                  </span>
+                              {isEdit ? (
+            <div className="space-y-4">
+              <div 
+                className="rounded-2xl bg-muted/40 border border-border p-5 flex items-center gap-4 cursor-pointer hover:bg-muted/60 hover:border-primary/30 transition-all duration-300 shadow-sm"
+                onClick={() => setShowVariants(!showVariants)}
+              >
+                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center shrink-0 border border-blue-100">
+                  <Package className="w-6 h-6 text-blue-600" />
                 </div>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  {selectedGroupData?.productIds.length ?? 0} varian · {selectedGroupData?.totalStock ?? 0} unit tersedia
-                </p>
+                <div className="flex-1">
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-xl text-foreground tracking-tight">{selectedGroupData?.series ?? "Memuat..."}</span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-600 text-white shadow-sm">
+                      {selectedGroupData?.warrantyGroup ?? "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <p className="text-base font-semibold text-muted-foreground">
+                      {selectedGroupData?.productIds.length ?? 0} Varian · {selectedGroupData?.totalStock ?? 0} Unit Tersedia
+                    </p>
+                    <span className={cn(
+                      "ml-auto flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-colors",
+                      showVariants ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    )}>
+                      {showVariants ? "Tutup Detail" : "Lihat Detail Varian"}
+                    </span>
+                  </div>
+                </div>
               </div>
+
+              {showVariants && selectedGroupData && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5 bg-muted/20 border border-border/50 rounded-2xl animate-in fade-in slide-in-from-top-2 duration-300">
+                  {selectedGroupData.productIds.map(pid => {
+                    const m = masterProducts.find(mp => mp.id === pid);
+                    const agg = stockAgg.find(a => a.product_id === pid);
+                    if (!m) return null;
+                    return (
+                      <div key={pid} className="group relative p-4 bg-background border border-border rounded-xl hover:border-primary/50 hover:shadow-md transition-all duration-200">
+                        <div className="flex justify-between items-start mb-3">
+                          <p className="font-bold text-lg text-foreground group-hover:text-primary transition-colors">
+                            {m.storage_gb}GB {m.color}
+                          </p>
+                          <div className={cn(
+                            "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider",
+                            (agg?.total ?? 0) > 0 ? "bg-green-50 text-green-700 border border-green-100" : "bg-red-50 text-red-700 border border-red-100"
+                          )}>
+                            <div className={cn("w-1.5 h-1.5 rounded-full", (agg?.total ?? 0) > 0 ? "bg-green-500" : "bg-red-500")} />
+                            {agg?.total ?? 0} Unit
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-border/50">
+                          <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Harga Jual</span>
+                          <span className="text-base font-bold text-primary">
+                            {agg?.min_price ? (
+                              agg.max_price && agg.max_price !== agg.min_price
+                                ? `${formatRupiah(agg.min_price)} - ${formatRupiah(agg.max_price)}`
+                                : formatRupiah(agg.min_price)
+                            ) : "—"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : seriesGroups.length === 0 ? (
-            <div className="rounded-xl bg-muted/50 border border-border p-4 text-sm text-muted-foreground flex items-center gap-3">
+            <div className="rounded-xl bg-muted/50 border border-border p-4 text-sm font-medium text-muted-foreground flex items-center gap-3">
               <Package className="w-5 h-5 shrink-0" />
               <span className="text-base">Semua seri produk sudah masuk katalog.</span>
             </div>
@@ -746,7 +809,7 @@ export default function KatalogFormPage() {
                     </SelectTrigger>
                     <SelectContent>
                       {filteredSeriesGroups.length === 0 ? (
-                        <div className="px-3 py-2 text-sm text-muted-foreground">Tidak ada seri tersedia</div>
+                        <div className="px-3 py-2 text-sm font-medium text-muted-foreground">Tidak ada seri tersedia</div>
                       ) : (
                         filteredSeriesGroups.map(g => (
                           <SelectItem key={g.key} value={g.key}>
@@ -760,7 +823,7 @@ export default function KatalogFormPage() {
               </div>
 
               {selectedGroupData && (
-                <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2 px-1 text-sm font-medium text-muted-foreground">
                   <LayoutGrid className="w-4 h-4 shrink-0" />
                   {selectedGroupData.productIds.length} varian (warna/kapasitas) · Total {selectedGroupData.totalStock} unit tersedia
                   <span className="ml-2 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium">
@@ -773,7 +836,7 @@ export default function KatalogFormPage() {
         </Section>
 
         {/* Tab switcher — pill style */}
-        <div className="flex items-center gap-1 shrink-0 border border-border rounded-lg p-0.5 bg-muted/40">
+        <div className="flex items-center gap-1 w-full border border-border rounded-lg p-0.5 bg-muted/40">
           {[
             { key: "info", label: "Info & Media", icon: FileText },
             { key: "distribution", label: "Distribusi", icon: ShoppingCart },
@@ -785,7 +848,7 @@ export default function KatalogFormPage() {
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
                 className={cn(
-                  "flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                  "flex-1 flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-md text-base font-semibold transition-all",
                   activeTab === tab.key
                     ? "bg-foreground text-background shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -811,7 +874,7 @@ export default function KatalogFormPage() {
                 </Field>
                 <Field label="Slug URL" hint="URL halaman detail produk.">
                   <div className="flex items-center">
-                    <span className="text-xs text-muted-foreground bg-muted border border-border border-r-0 rounded-l-md px-3 h-10 flex items-center shrink-0">/produk/</span>
+                    <span className="text-xs font-medium text-muted-foreground bg-muted border border-border border-r-0 rounded-l-md px-3 h-10 flex items-center shrink-0">/produk/</span>
                     <Input value={slug}
                       onChange={e => { setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")); setSlugEdited(true); }}
                       placeholder="iphone-11-basic-64gb-resmi-bc" className="rounded-l-none" />
@@ -822,22 +885,24 @@ export default function KatalogFormPage() {
 
             {/* Full width: Foto & Media - Left = Cover, Right = Gallery stacked */}
             <Section title="Foto & Media">
-              <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
-                {/* Left: Cover Photo */}
-                <div>
-                  <ImageUploadBox label="Foto Cover Utama" hint="Seret atau klik untuk upload."
-                    value={thumbnail} onChange={setThumbnail} aspect="aspect-[4/3]" />
+              <div className="flex flex-col lg:flex-row gap-6">
+                {/* Left: Cover Photo — fixed 1:1 square */}
+                <div className="shrink-0">
+                  <ImageUploadBox label="Foto Cover Utama" hint="Seret atau klik untuk upload. Ukuran 1080×1080px."
+                    value={thumbnail} onChange={setThumbnail} aspect="aspect-square" />
                 </div>
-                {/* Right: Gallery stacked 4x2 */}
-                <div className="space-y-3">
+                {/* Right: Gallery 4 photos, all square 1:1 */}
+                <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                    Galeri Foto <span className="normal-case font-normal">(maks. 8)</span>
+                    Galeri Foto <span className="normal-case font-medium">(maks. 4)</span>
                   </p>
-                  <div className="grid grid-cols-4 gap-2">
-                    {gallery.map((url, i) => (
-                      <ImageUploadBox key={i} value={url}
-                        onChange={newUrl => { const g = [...gallery]; g[i] = newUrl; setGallery(g); }}
-                        aspect="aspect-square" />
+                  <div className="grid grid-cols-4 gap-2 mt-3">
+                    {gallery.slice(0, 4).map((url, i) => (
+                      <div key={i} className="aspect-square">
+                        <ImageUploadBox value={url}
+                          onChange={newUrl => { const g = [...gallery]; g[i] = newUrl; setGallery(g); }}
+                          aspect="aspect-square" />
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -856,7 +921,7 @@ export default function KatalogFormPage() {
                   <p className="text-sm font-semibold text-foreground">
                     Cabang Supply: {branches.find(b => b.id === selectedBranchId)?.name ?? "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Origin pengiriman: {branches.find(b => b.id === selectedBranchId)?.city ?? "—"} · Sudah ditentukan dari halaman katalog
                   </p>
                 </div>
@@ -865,7 +930,7 @@ export default function KatalogFormPage() {
 
             <Section title="Kanal Distribusi">
               <div className="space-y-4">
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                   {[
                     { key: "pos", label: "POS / Kasir", icon: Store, value: publishPos, set: setPublishPos },
                     { key: "web", label: "Website", icon: Globe, value: publishWeb, set: setPublishWeb },
@@ -873,10 +938,10 @@ export default function KatalogFormPage() {
                   ].map(ch => (
                     <button key={ch.key} type="button" onClick={() => ch.set(!ch.value)}
                       className={cn(
-                        "flex flex-col items-center gap-2 py-4 rounded-xl border-2 transition-all text-sm font-medium",
+                        "flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border-2 transition-all text-xs font-medium",
                         ch.value ? "border-foreground bg-foreground/5 text-foreground" : "border-border text-muted-foreground hover:border-foreground/30"
                       )}>
-                      <ch.icon className="w-5 h-5" />
+                      <ch.icon className="w-4 h-4" />
                       {ch.label}
                     </button>
                   ))}
@@ -885,19 +950,15 @@ export default function KatalogFormPage() {
                   <div className="space-y-3 p-4 rounded-xl bg-muted/40 border border-border">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Link Marketplace</p>
                     <Field label="Tokopedia" hint="">
-                      <div className="flex items-center gap-2">
-                        <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: "#03AC0E" }}>
-                          <span className="text-white text-[10px] font-bold">TKP</span>
-                        </div>
+                      <div className="flex items-center gap-3">
+                        <img src="/assets/channel-logos/Logo-Tokopedia.png" alt="Tokopedia" className="w-14 h-14 rounded-lg object-contain bg-white border border-border shrink-0 p-1.5" />
                         <Input value={tokopediaUrl} onChange={e => setTokopediaUrl(e.target.value)}
                           placeholder="https://tokopedia.com/ivalora/..." />
                       </div>
                     </Field>
                     <Field label="Shopee" hint="">
-                      <div className="flex items-center gap-2">
-                        <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: "#EE4D2D" }}>
-                          <span className="text-white text-[10px] font-bold">SHP</span>
-                        </div>
+                      <div className="flex items-center gap-3">
+                        <img src="/assets/channel-logos/logo-shopee.png" alt="Shopee" className="w-14 h-14 rounded-lg object-contain bg-white border border-border shrink-0 p-1.5" />
                         <Input value={shopeeUrl} onChange={e => setShopeeUrl(e.target.value)}
                           placeholder="https://shopee.co.id/ivalora/..." />
                       </div>
@@ -960,9 +1021,20 @@ interface UnitListTabProps {
 }
 
 function UnitListTab({ selectedGroup, selectedGroupData, masterProducts, warrantyLabelsMap, warrantyCategory }: UnitListTabProps) {
-  const [units, setUnits] = useState<{ id: string; imei: string; product_id: string; received_at: string; stock_status: string; unit_photo_url: string | null; unit_photo_urls: string[]; master_products: { series: string; storage_gb: number; color: string; warranty_type: string } | null }[]>([]);
+  const [units, setUnits] = useState<{ id: string; imei: string; product_id: string; received_at: string; stock_status: string; condition_status: string; unit_photo_url: string | null; unit_photo_urls: string[]; minus_description?: string | null; master_products: { series: string; storage_gb: number; color: string; warranty_type: string } | null }[]>([]);
   const [loadingUnits, setLoadingUnits] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  // Toggle expanded state
+  function toggleExpand(id: string) {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (!selectedGroupData) { setUnits([]); return; }
@@ -970,7 +1042,7 @@ function UnitListTab({ selectedGroup, selectedGroupData, masterProducts, warrant
     const ids = selectedGroupData.productIds;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (supabase as any).from("stock_units")
-      .select("id, imei, product_id, received_at, stock_status, unit_photo_url, unit_photo_urls, master_products(series, storage_gb, color, warranty_type)")
+      .select("id, imei, product_id, received_at, stock_status, condition_status, unit_photo_url, unit_photo_urls, minus_description, master_products(series, storage_gb, color, warranty_type)")
       .in("product_id", ids)
       .eq("stock_status", "available")
       .order("received_at", { ascending: false })
@@ -997,7 +1069,7 @@ function UnitListTab({ selectedGroup, selectedGroupData, masterProducts, warrant
       const currentUrls = [...(unit?.unit_photo_urls ?? [])];
       currentUrls[index] = url;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase as any).from("stock_units").update({ 
+      await (supabase as any).from("stock_units").update({
         unit_photo_urls: currentUrls.filter(Boolean),
         unit_photo_url: currentUrls[0] ?? null, // backward compat
       }).eq("id", unitId);
@@ -1011,7 +1083,7 @@ function UnitListTab({ selectedGroup, selectedGroupData, masterProducts, warrant
     const currentUrls = [...(unit?.unit_photo_urls ?? [])];
     currentUrls.splice(index, 1);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any).from("stock_units").update({ 
+    await (supabase as any).from("stock_units").update({
       unit_photo_urls: currentUrls,
       unit_photo_url: currentUrls[0] ?? null,
     }).eq("id", unitId);
@@ -1031,53 +1103,127 @@ function UnitListTab({ selectedGroup, selectedGroupData, masterProducts, warrant
 
   const storageLabel = (gb: number) => gb >= 1024 ? `${gb / 1024} TB` : `${gb} GB`;
 
+  // Count available units (excluding minus for display)
+  const availableCount = units.filter(u => u.condition_status !== "minus").length;
+  const minusCount = units.filter(u => u.condition_status === "minus").length;
+
   return (
-    <Section title={`Daftar Unit Tersedia (${units.length})`}>
-      <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">
+    <Section title={`Daftar Unit Tersedia (${availableCount})`}>
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
           Unit dengan status "Tersedia" yang terkait artikel ini. Hanya foto unit yang bisa diedit di sini.
         </p>
+
+        {minusCount > 0 && (
+          <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-100 text-sm">
+            <div className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+            <span className="font-medium text-red-700">{minusCount} unit termasuk kategori minus</span>
+          </div>
+        )}
+
         {loadingUnits ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
         ) : units.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <Barcode className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            <p className="text-sm">Tidak ada unit tersedia untuk artikel ini</p>
+          <div className="text-center py-12 rounded-2xl bg-muted/20 border border-border border-dashed">
+            <Barcode className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
+            <p className="text-sm font-medium text-muted-foreground">Tidak ada unit tersedia untuk artikel ini</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="space-y-3">
             {units.map(u => {
               const m = u.master_products;
               const label = m ? `${m.series} ${storageLabel(m.storage_gb)} ${m.color} ${WARRANTY_LABELS[m.warranty_type as keyof typeof WARRANTY_LABELS] ?? m.warranty_type}` : "—";
               const photos = u.unit_photo_urls?.length > 0 ? u.unit_photo_urls : (u.unit_photo_url ? [u.unit_photo_url] : []);
+              const isMinus = u.condition_status === "minus";
+              const isExpanded = expandedIds.has(u.id);
+
               return (
-                <div key={u.id} className="flex gap-3 p-3 rounded-xl border border-border bg-card hover:bg-accent/30 transition-colors">
-                  {/* Unit Photos (up to 3) */}
-                  <div className="flex gap-1 shrink-0">
-                    {[0, 1, 2].map(i => (
-                      <UnitPhotoSlot
-                        key={i}
-                        unitId={u.id}
-                        index={i}
-                        photoUrl={photos[i] ?? null}
-                        uploading={uploadingId === u.id}
-                        onUpload={(id, file) => handlePhotoUpload(id, file, i)}
-                        onRemove={(id) => handleRemovePhoto(id, i)}
-                      />
-                    ))}
-                  </div>
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">{label}</p>
-                    <div className="flex items-center gap-3 mt-0.5">
-                      <span className="text-[11px] text-muted-foreground font-mono">IMEI: {u.imei}</span>
+                <div className={cn(
+                  "rounded-xl border-2 transition-all duration-300 overflow-hidden",
+                  "border-border bg-card hover:border-primary/30"
+                )}>
+                  {/* Header Bar - Clickable accordion */}
+                  <div
+                    className={cn(
+                      "px-4 py-3 flex items-center justify-between cursor-pointer select-none",
+                      "bg-muted/20"
+                    )}
+                    onClick={() => toggleExpand(u.id)}
+                  >
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <div className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
+                        "bg-primary/10"
+                      )}>
+                        <Package className={cn("w-4 h-4", "text-primary")} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className={cn(
+                            "font-bold text-sm truncate",
+                            "text-foreground"
+                          )}>
+                            {label}
+                          </h4>
+                          {isMinus && (
+                            <span className="px-2 py-0.5 rounded-md bg-red-500 text-white text-[10px] font-medium shrink-0">MINUS</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-xs text-muted-foreground">IMEI: <span className="font-mono font-semibold text-foreground">{u.imei}</span></span>
+                          <span className="text-xs text-muted-foreground">·</span>
+                          <span className="text-xs text-muted-foreground">{new Date(u.received_at).toLocaleDateString("id-ID", { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Masuk: {new Date(u.received_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
-                    </p>
+
+                    <div className="flex items-center gap-3">
+                      {/* Expand/Collapse indicator */}
+                      <ChevronRight className={cn(
+                        "w-4 h-4 text-muted-foreground transition-transform duration-200 shrink-0",
+                        isExpanded && "rotate-90"
+                      )} />
+                    </div>
                   </div>
+
+                  {/* Expandable Content */}
+                  {isExpanded && (
+                    <div className="border-t border-border/50 p-4 space-y-4 bg-background">
+                      {/* Minus Description */}
+                      {isMinus && (
+                        <div className="rounded-lg border border-border p-3">
+                          <p className="text-xs font-semibold text-foreground uppercase tracking-wide mb-1">Deskripsi Minus</p>
+                          <p className="text-sm font-medium text-foreground">
+                            {u.minus_description?.trim() || "Deskripsi minus belum dibuat."}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Photo Section */}
+                      <div>
+                        <div className="flex items-center gap-2 mb-3">
+                          <Camera className="w-3.5 h-3.5 text-muted-foreground" />
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Foto Unit</p>
+                          <div className="flex-1 h-px bg-border" />
+                        </div>
+                        <div className="flex gap-2 flex-wrap">
+                          {[0, 1, 2, 3].map(i => (
+                            <UnitPhotoSlotWide
+                              key={i}
+                              unitId={u.id}
+                              index={i}
+                              photoUrl={photos[i] ?? null}
+                              uploading={uploadingId === u.id}
+                              onUpload={(id, file) => handlePhotoUpload(id, file, i)}
+                              onRemove={(id) => handleRemovePhoto(id, i)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1088,27 +1234,27 @@ function UnitListTab({ selectedGroup, selectedGroupData, masterProducts, warrant
   );
 }
 
-// ── Unit Photo Slot (single slot in 3-photo gallery) ──────────────────────────
-function UnitPhotoSlot({ unitId, index, photoUrl, uploading, onUpload, onRemove }: {
+// ── Unit Photo Slot Wide (single slot in 4-photo gallery) ─────────────────────
+function UnitPhotoSlotWide({ unitId, index, photoUrl, uploading, onUpload, onRemove }: {
   unitId: string; index: number; photoUrl: string | null; uploading: boolean;
   onUpload: (id: string, file: File) => void; onRemove: (id: string) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="w-12 h-12 rounded-lg border-2 border-dashed border-border bg-muted/30 flex items-center justify-center cursor-pointer hover:bg-muted/50 transition-colors overflow-hidden relative"
+    <div className="w-24 h-24 rounded-xl border-2 border-dashed border-border bg-muted/20 flex items-center justify-center cursor-pointer hover:bg-muted/40 hover:border-primary/40 transition-all overflow-hidden relative"
       onClick={() => fileRef.current?.click()}>
       {uploading ? (
-        <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
       ) : photoUrl ? (
         <>
           <img src={photoUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
           <button type="button" onClick={e => { e.stopPropagation(); onRemove(unitId); }}
-            className="absolute top-0.5 right-0.5 w-4 h-4 bg-black/60 text-white rounded-full flex items-center justify-center hover:bg-black/80 z-10">
-            <X className="w-2.5 h-2.5" />
+            className="absolute top-1 right-1 w-5 h-5 bg-black/60 text-white rounded-full flex items-center justify-center hover:bg-black/80 z-10">
+            <X className="w-3 h-3" />
           </button>
         </>
       ) : (
-        <Camera className="w-3 h-3 text-muted-foreground/40" />
+        <Camera className="w-5 h-5 text-muted-foreground/40" />
       )}
       <input ref={fileRef} type="file" accept="image/*" className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) onUpload(unitId, f); }} />
@@ -1134,7 +1280,7 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
       <label className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
         {label} {required && <span className="text-destructive">*</span>}
       </label>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-xs font-medium text-muted-foreground">{hint}</p>}
       {children}
     </div>
   );
@@ -1177,9 +1323,7 @@ const DISTRIBUTIONS = [
   { value: "resmi_bc", label: "Resmi (BC / Beacukai)" },
   { value: "ibox", label: "iBox" },
   { value: "digimap", label: "Digimap" },
-  { value: "whitelist", label: "Whitelist" },
-  { value: "inter", label: "Inter" },
-  { value: "resmi", label: "Resmi" },
+  { value: "blibli", label: "Blibli" },
 ];
 
 const COLORS_POHON = [
@@ -1295,7 +1439,7 @@ function DistributionPhotosTab({ catalogProductId, selectedSeries }: DistPhotosT
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-bold text-foreground">Foto Cover</p>
-                <p className="text-xs text-muted-foreground">Box utama distribusi. Maks. 4 foto.</p>
+                <p className="text-xs font-medium text-muted-foreground">Box utama distribusi. Maks. 4 foto.</p>
               </div>
               <span className="text-[11px] text-muted-foreground">{coverUrls.filter(Boolean).length}/4</span>
             </div>
@@ -1310,7 +1454,7 @@ function DistributionPhotosTab({ catalogProductId, selectedSeries }: DistPhotosT
           <div className="space-y-3">
             <div>
               <p className="text-sm font-bold text-foreground">Foto per Warna</p>
-              <p className="text-xs text-muted-foreground">Box tiap warna. Maks. 4 foto per warna.</p>
+              <p className="text-xs font-medium text-muted-foreground">Box tiap warna. Maks. 4 foto per warna.</p>
             </div>
             <div className="space-y-4 max-h-[400px] overflow-y-auto pr-1">
               {COLORS_POHON.map(color => {

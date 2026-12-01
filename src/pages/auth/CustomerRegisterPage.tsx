@@ -63,6 +63,8 @@ export default function CustomerRegisterPage() {
       await verifyToken(rcToken, "customer_register");
     }
 
+    // Proceed with customer registration
+    // Email can be the same as admin/staff - they are separate auth systems
     const { error } = await supabaseCustomer.auth.signUp({
       email: data.email,
       password: data.password,
@@ -74,7 +76,7 @@ export default function CustomerRegisterPage() {
 
     if (error) {
       if (error.message.includes("already registered")) {
-        setServerError(t("Email ini sudah terdaftar.", "This email is already registered."));
+        setServerError(t("Email ini sudah terdaftar sebagai customer.", "This email is already registered as a customer."));
       } else {
         setServerError(error.message);
       }

@@ -109,33 +109,29 @@ interface BonusItem {
 const WARRANTY_LABELS: Record<string, string> = {
   resmi_bc: "Resmi BC (Bea Cukai)",
   ibox: "Resmi iBox Indonesia",
-  inter: "Inter (Internasional)",
-  whitelist: "Whitelist Terdaftar",
   digimap: "Resmi Digimap Indonesia",
+  blibli: "Resmi Blibli Indonesia",
 };
 
 const WARRANTY_BADGE_COLORS: Record<string, string> = {
   resmi_bc: "#007AFF",
   ibox: "#34C759",
-  inter: "#FF9500",
-  whitelist: "#5856D6",
   digimap: "#FF2D55",
+  blibli: "#FF9500",
 };
 
 const WARRANTY_SHORT: Record<string, string> = {
   resmi_bc: "Resmi BC",
   ibox: "Resmi iBox",
-  inter: "Inter",
-  whitelist: "Whitelist",
   digimap: "Digimap",
+  blibli: "Blibli",
 };
 
 const WARRANTY_FRIENDLY: Record<string, string> = {
   resmi_bc: "Tipe Resmi Bea Cukai",
   ibox: "Tipe Resmi iBox Indonesia",
-  inter: "Tipe Internasional",
-  whitelist: "Tipe Whitelist Terdaftar",
   digimap: "Tipe Resmi Digimap",
+  blibli: "Tipe Resmi Blibli",
 };
 
 const USD_RATE = 15500;
@@ -429,7 +425,7 @@ export default function ProductDetailPage() {
       }
 
       // 5. Fetch active sale campaign items
-      const { data: scData } = await db.from("sale_campaigns").select("id, campaign_name, is_active, start_time, end_time").eq("is_active", true).limit(1).single();
+      const { data: scData } = await db.from("sale_campaigns").select("id, campaign_name, is_active, start_time, end_time").eq("is_active", true).limit(1).maybeSingle();
       if (scData) {
         const scNow = Date.now();
         if (new Date(scData.start_time).getTime() <= scNow && new Date(scData.end_time).getTime() > scNow) {

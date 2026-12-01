@@ -1,0 +1,225 @@
+============================================================
+VPS DIAGNOSIS - 502 Bad Gateway
+============================================================
+
+
+[nginx_status]
+----------------------------------------
+● nginx.service - A high performance web server and a reverse proxy server
+     Loaded: loaded (/usr/lib/systemd/system/nginx.service; enabled; preset: enabled)
+     Active: active (running) since Sun 2026-05-17 23:13:24 UTC; 8h ago
+       Docs: man:nginx(8)
+    Process: 723 ExecStartPre=/usr/sbin/nginx -t -q -g daemon on; master_process on; (code=exited, status=0/SUCCESS)
+    Process: 765 ExecStart=/usr/sbin/nginx -g daemon on; master_process on; (code=exited, status=0/SUCCESS)
+   Main PID: 789 (nginx)
+      Tasks: 3 (limit: 2315)
+     Memory: 16.6M (peak: 17.7M)
+        CPU: 957ms
+     CGroup: /system.slice/nginx.service
+             ├─789 "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;"
+             ├─790 "nginx: worker process"
+             └─791 "nginx: worker process"
+
+Warning: some journal files were not opened due to insufficient permissions.
+
+
+[nginx_error_log]
+----------------------------------------
+tail: cannot open '/var/log/nginx/error.log' for reading: Permission denied
+
+
+[node_processes]
+----------------------------------------
+root        1195  0.2  4.0 1469268 81024 ?       Ssl  May17   0:58 node /home/ivalora/upload-service/server.js
+root        1273  0.0  5.6 1323988 114388 ?      Ssl  May17   0:16 node dist/src/main
+
+
+[listening_ports]
+----------------------------------------
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*          
+LISTEN 0      511        127.0.0.1:3001      0.0.0.0:*          
+LISTEN 0      200        127.0.0.1:5432      0.0.0.0:*          
+LISTEN 0      511          0.0.0.0:443       0.0.0.0:*          
+LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*          
+LISTEN 0      511          0.0.0.0:2222      0.0.0.0:*          
+LISTEN 0      511          0.0.0.0:80        0.0.0.0:*          
+LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*
+
+
+[supervisor_status]
+----------------------------------------
+bash: line 1: supervisorctl: command not found
+
+
+[project_dirs]
+----------------------------------------
+total 92
+drwxr-x--- 12 ivalora ivalora  4096 May  8 04:28 .
+drwxr-xr-x  3 root    root     4096 Apr 11 04:03 ..
+-rw-------  1 ivalora ivalora   125 May  6 08:54 .bash_history
+-rw-r--r--  1 ivalora ivalora   220 Mar 31  2024 .bash_logout
+-rw-r--r--  1 ivalora ivalora  3771 Mar 31  2024 .bashrc
+drwx------  3 ivalora ivalora  4096 Apr 20 02:27 .cache
+drwxrwxr-x  4 ivalora ivalora  4096 Apr 20 02:27 .local
+drwxrwxr-x  5 ivalora ivalora  4096 May  8 05:10 .npm
+drwxrwxr-x  5 ivalora ivalora  4096 May 14 22:34 .pm2
+-rw-r--r--  1 ivalora ivalora   807 Mar 31  2024 .profile
+drwx------  2 ivalora ivalora  4096 Apr 30 07:20 .ssh
+drwxrwxr-x 10 ivalora ivalora  4096 May 11 07:45 LESAVI-SURAMADU
+drwxrwxr-x 16 ivalora ivalora  4096 May  8 04:33 MAHAMERU-LOGISTIC
+drwxrwxr-x  3 ivalora ivalora  4096 Apr 20 02:31 PORT=3001,DATABASE_URL=postgresql:
+-rw-rw-r--  1 ivalora ivalora   427 May  4 06:21 debug_am.js
+-rwxrwxr-x  1 ivalora ivalora 12983 Apr 12 03:50 setup-vps-storage.sh
+-rw-rw-r--  1 ivalora ivalora   464 May  4 06:21 test_am.js
+-rw-rw-r--  1 ivalora ivalora    56 Apr 14 16:40 test_env.js
+drwxrwxr-x  6 ivalora ivalora  4096 May  4 07:48 tmp
+drwxr-xr-x  3 root    root     4096 Apr 14 16:42 upload-service
+
+
+[test_backend]
+----------------------------------------
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /</pre>
+</body>
+</html>
+
+
+[nginx_config]
+----------------------------------------
+server {
+    if ($host = www.ivaloragadget.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    if ($host = ivaloragadget.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    listen 80;
+    server_name ivaloragadget.com www.ivaloragadget.com;
+    return 301 https://$host$request_uri;
+
+
+
+
+}
+
+server {
+    listen 443 ssl;
+    server_name ivaloragadget.com www.ivaloragadget.com;
+    ssl_certificate /etc/letsencrypt/live/ivaloragadget.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/ivaloragadget.com/privkey.pem; # managed by Certbot
+    include             /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam         /etc/letsencrypt/ssl-dhparams.pem;
+
+    root /var/www/ivalora/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /upload-api/ {
+        proxy_pass http://127.0.0.1:3001/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 20M;
+    }
+
+    location ^~ /uploads/ {
+        alias /var/www/ivalora/uploads/;
+        expires 30d;
+        add_header Cache-Control "public";
+    }
+
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|webp)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript application/wasm;
+    gzip_vary on;
+    gzip_min_length 1024;
+
+    access_log /var/log/nginx/ivalora_access.log;
+    error_log  /var/log/nginx/ivalora_error.log;
+
+
+}
+server {
+    server_name lesavi-suramadu.biz.id www.lesavi-suramadu.biz.id;
+
+    root /var/www/lesavi;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+
+
+[lesavi_nginx]
+----------------------------------------
+server {
+    server_name lesavi-suramadu.biz.id www.lesavi-suramadu.biz.id;
+
+    root /var/www/lesavi;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8080/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 600s;
+        proxy_send_timeout 600s;
+        proxy_read_timeout 600s;
+        send_timeout 600s;
+    }
+
+    client_max_body_size 100M;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript;
+    gzip_min_length 1024;
+
+    listen 443 ssl;
+    ssl_certificate /etc/letsencrypt/live/lesavi-suramadu.biz.id/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/lesavi-suramadu.biz.id/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+}
+server {
+    if ($host = lesavi-suramadu.biz.id) {
+        return 301 https://$host$request_uri;
+    }
+    listen 80;
+    server_name lesavi-suramadu.biz.id www.lesavi-suramadu.biz.id;
+    return 404;
+}
+

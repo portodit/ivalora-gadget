@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useBarcodeScanner } from "@/hooks/admin/use-barcode-scanner";
-import { Plus, Search, LayoutGrid, List, X, RefreshCw, Download, AlertCircle, Trash2, CalendarIcon, ArrowUpDown, ChevronLeft, ChevronRight, Settings2, Filter, Clock, ShieldCheck, ShieldOff, Upload, Package, ChevronDown, Check, Lock, Package2, TrendingDown, TrendingUp } from "lucide-react";
+import { Plus, Search, LayoutGrid, List, X, RefreshCw, Download, AlertCircle, Trash2, CalendarIcon, ArrowUpDown, ChevronLeft, ChevronRight, Settings2, Filter, Clock, ShieldCheck, ShieldOff, Upload, Package, ChevronDown, Check, Lock, Package2, TrendingDown, TrendingUp, ArrowRightLeft, Wrench } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { format, differenceInDays, differenceInHours } from "date-fns";
 import type { DateRange } from "react-day-picker";
@@ -23,6 +23,8 @@ import { UnitDetailDrawer } from "@/components/admin/produk/UnitDetailDrawer";
 import { StatusLabelManager } from "@/components/admin/produk/StatusLabelManager";
 import { ImportStockModal } from "@/components/admin/produk/ImportStockModal";
 import { QuickEcommerceSaleModal } from "@/components/admin/produk/QuickEcommerceSaleModal";
+import { ServiceSparepartPanel } from "@/components/admin/produk/ServiceSparepartPanel";
+import { DeleteAllStockModal } from "@/components/admin/produk/DeleteAllStockModal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/shared/use-toast";
@@ -52,6 +54,8 @@ import {
   type WarrantyType,
   type ProductCategory,
 } from "@/lib/admin/produk/master-products";
+import { addStockToGudang, moveToDisplay } from "@/lib/admin/produk/accessory-stock";
+import { fetchLockedUnitIds, deleteStockUnitsById } from "@/lib/admin/produk/stock-delete";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
@@ -193,9 +197,16 @@ export default function StockProductsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
 
-  // ── Tab: Stok Unit | Aksesoris ──
-  const [activeTab, setActiveTab] = useState<"unit" | "accessory">("unit");
+  // ── Tab: Stok Unit | Aksesoris | Servis ──
+  const [activeTab, setActiveTab] = useState<"unit" | "accessory" | "sparepart">("unit");
+
+  // Tab bisa dipanggil lewat URL: /admin/stok-produk?tab=sparepart
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "accessory" || tab === "sparepart" || tab === "unit") setActiveTab(tab);
+  }, [searchParams]);
 
   // Acc + unit product IDs — fetched once in parallel, stored in refs
   const accProductIdsRef = useRef<string[]>([]);
@@ -215,6 +226,7 @@ export default function StockProductsPage() {
   // Accessory stock state
   type AccItem = {
     master_product_id: string; name: string; category: string; qty_remaining: number;
+    qty_display: number; qty_gudang: number;
     latest_in_date: string | null; base_price: number | null;
     price_min: number | null; price_max: number | null;
   };
@@ -232,6 +244,39 @@ export default function StockProductsPage() {
   const [addStockDate, setAddStockDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [addStockNotes, setAddStockNotes] = useState("");
   const [addStockSubmitting, setAddStockSubmitting] = useState(false);
+
+  // Tarik ke display (gudang → display)
+  const [toDisplayOpen, setToDisplayOpen] = useState(false);
+  const [toDisplayTarget, setToDisplayTarget] = useState<{ id: string; name: string; qtyGudang: number } | null>(null);
+  const [toDisplayQty, setToDisplayQty] = useState("");
+  const [toDisplayNotes, setToDisplayNotes] = useState("");
+  const [toDisplaySubmitting, setToDisplaySubmitting] = useState(false);
+
+  const handleMoveToDisplay = async () => {
+    if (!toDisplayTarget || !toDisplayQty || Number(toDisplayQty) <= 0) return;
+    setToDisplaySubmitting(true);
+    try {
+      await moveToDisplay({
+        masterProductId: toDisplayTarget.id,
+        qty: Number(toDisplayQty),
+        notes: toDisplayNotes.trim() || "Tarik ke display",
+      });
+      toast({ title: "Stok ditarik ke display", description: `${toDisplayQty} unit ${toDisplayTarget.name}` });
+      setToDisplayOpen(false);
+      setToDisplayTarget(null);
+      setToDisplayQty("");
+      setToDisplayNotes("");
+      fetchAccItems();
+    } catch (err) {
+      toast({
+        title: "Gagal menarik stok",
+        description: err instanceof Error ? err.message : "Terjadi kesalahan",
+        variant: "destructive",
+      });
+    } finally {
+      setToDisplaySubmitting(false);
+    }
+  };
 
   // Sticky filter bar height measurement for AdminDataTable
   const filterBarRef = useRef<HTMLDivElement>(null);
@@ -541,12 +586,33 @@ export default function StockProductsPage() {
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
     setBulkDeleting(true);
-    const { error } = await supabase.from("stock_units").delete().in("id", Array.from(selectedIds));
-    setBulkDeleting(false);
-    if (error) { toast({ title: "Gagal menghapus", description: error.message, variant: "destructive" }); return; }
-    logActivity({ action: "delete_stock_units", actor_id: user?.id, actor_email: user?.email, actor_role: role, metadata: { count: selectedIds.size } });
-    toast({ title: `${selectedIds.size} unit berhasil dihapus` });
-    handleRefresh();
+    try {
+      // Unit yang sudah terjual / dipakai opname / ada klaim garansi di-lock FK.
+      const lockedIds = await fetchLockedUnitIds();
+      const deletableIds = Array.from(selectedIds).filter(id => !lockedIds.has(id));
+      const skipped = selectedIds.size - deletableIds.length;
+
+      if (deletableIds.length === 0) {
+        toast({
+          title: "Tidak ada unit yang bisa dihapus",
+          description: "Unit terpilih sudah pernah terjual atau dipakai di opname, jadi riwayatnya harus tetap disimpan.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const deleted = await deleteStockUnitsById(deletableIds);
+      logActivity({ action: "delete_stock_units", actor_id: user?.id, actor_email: user?.email, actor_role: role, metadata: { count: deleted } });
+      toast({
+        title: `${deleted} unit berhasil dihapus`,
+        description: skipped > 0 ? `${skipped} unit dipertahankan karena sudah punya riwayat transaksi/opname/garansi.` : undefined,
+      });
+      handleRefresh();
+    } catch (err: any) {
+      toast({ title: "Gagal menghapus", description: err?.message ?? "Terjadi kesalahan", variant: "destructive" });
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   // Inline status change
@@ -639,7 +705,7 @@ export default function StockProductsPage() {
   const fetchAccItems = useCallback(async () => {
     setAccLoading(true);
     const [summaryRes, ledgerRes, masterRes] = await Promise.all([
-      supabase.from("accessory_stock_summary").select("master_product_id, name, category, qty_remaining").order("name"),
+      supabase.from("accessory_stock_summary").select("master_product_id, name, category, qty_remaining, qty_display, qty_gudang").order("name"),
       supabase.from("accessory_stock_ledger").select("master_product_id, transaction_date, unit_price").eq("movement_type", "purchase").order("transaction_date", { ascending: false }),
       supabase.from("master_products").select("id, base_price").is("deleted_at", null).eq("category", "accessory" as any),
     ]);
@@ -668,6 +734,8 @@ export default function StockProductsPage() {
       const pr = priceRangeMap[item.master_product_id];
       return {
         ...item,
+        qty_display: item.qty_display ?? 0,
+        qty_gudang: item.qty_gudang ?? 0,
         latest_in_date: latestInMap[item.master_product_id] ?? null,
         base_price: priceMap[item.master_product_id] ?? null,
         price_min: pr?.min ?? priceMap[item.master_product_id] ?? null,
@@ -682,30 +750,35 @@ export default function StockProductsPage() {
   }, [activeTab, fetchAccItems]);
 
 
-  // ── Accessory: submit add stock ──
+  // ── Accessory: submit add stock (barang baru masuk → gudang) ──
   const handleAddStock = async () => {
     if (!addStockTarget || !addStockQty || Number(addStockQty) <= 0) return;
     setAddStockSubmitting(true);
-    const { error } = await supabase.from("accessory_stock_ledger").insert({
-      master_product_id: addStockTarget.id,
-      qty: Number(addStockQty),
-      movement_type: "purchase",
-      transaction_date: addStockDate,
-      notes: addStockNotes.trim() || null,
-      unit_price: addStockPrice && Number(addStockPrice) > 0 ? Number(addStockPrice) : null,
-    });
-    setAddStockSubmitting(false);
-    if (error) {
-      toast({ title: "Gagal menyimpan", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Stok berhasil ditambahkan", description: `+${addStockQty} unit ${addStockTarget.name}` });
-      setAddStockOpen(false);
-      setAddStockQty("");
-      setAddStockPrice("");
-      setAddStockNotes("");
-      setAddStockDate(format(new Date(), "yyyy-MM-dd"));
-      fetchAccItems();
+    try {
+      await addStockToGudang({
+        masterProductId: addStockTarget.id,
+        qty: Number(addStockQty),
+        unitPrice: addStockPrice && Number(addStockPrice) > 0 ? Number(addStockPrice) : null,
+        notes: addStockNotes.trim() || null,
+        transactionDate: addStockDate,
+      });
+    } catch (err) {
+      setAddStockSubmitting(false);
+      toast({
+        title: "Gagal menyimpan",
+        description: err instanceof Error ? err.message : "Terjadi kesalahan",
+        variant: "destructive",
+      });
+      return;
     }
+    setAddStockSubmitting(false);
+    toast({ title: "Stok berhasil ditambahkan", description: `+${addStockQty} unit ${addStockTarget.name} (gudang)` });
+    setAddStockOpen(false);
+    setAddStockQty("");
+    setAddStockPrice("");
+    setAddStockNotes("");
+    setAddStockDate(format(new Date(), "yyyy-MM-dd"));
+    fetchAccItems();
   };
 
   // Pagination range
@@ -769,7 +842,7 @@ export default function StockProductsPage() {
         <div className="pt-3 pb-2">
           <PageHeader
             title="Manajemen Stok Produk"
-            subtitle="Pemantauan stok unit dan aksesoris di seluruh cabang."
+            subtitle="Pemantauan stok unit, aksesoris, dan sparepart servis di seluruh cabang."
             actions={
               <>
                 {/* Tab switcher — dipindah ke header agar selalu terlihat */}
@@ -790,7 +863,18 @@ export default function StockProductsPage() {
                     <Package2 className="w-3.5 h-3.5 shrink-0" />
                     <span className="hidden sm:inline">Aksesoris</span>
                   </button>
+                  <button
+                    onClick={() => setActiveTab("sparepart")}
+                    className={cn("px-2.5 sm:px-3 text-xs font-medium flex items-center gap-1.5 transition-colors border-l border-border",
+                      activeTab === "sparepart" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/60")}
+                  >
+                    <Wrench className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Servis</span>
+                  </button>
                 </div>
+                {/* Aksi di header ini khusus unit — tab Servis punya toolbar sendiri */}
+                {activeTab !== "sparepart" && (
+                <>
                 <Button variant="outline" size="sm" className="h-8 sm:h-9 gap-1.5 text-xs" onClick={handleRefresh}>
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Segarkan</span>
@@ -816,6 +900,19 @@ export default function StockProductsPage() {
                     <Plus className="w-3.5 h-3.5" />
                     <span className="hidden xs:inline">Tambah Stok</span>
                     <span className="xs:hidden">Tambah</span>
+                  </Button>
+                )}
+                </>
+                )}
+                {isSuperAdmin && activeTab !== "sparepart" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 sm:h-9 gap-1.5 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                    onClick={() => setDeleteAllOpen(true)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Hapus Semua</span>
                   </Button>
                 )}
               </>
@@ -1212,9 +1309,9 @@ export default function StockProductsPage() {
             ? accItems.filter(i => i.name.toLowerCase().includes(accSearch.toLowerCase()))
             : accItems;
           const totalSku = accItems.length;
-          const tersedia = accItems.filter(i => i.qty_remaining > 5).length;
-          const sisaSedikit = accItems.filter(i => i.qty_remaining > 0 && i.qty_remaining <= 5).length;
-          const habis = accItems.filter(i => i.qty_remaining === 0).length;
+          const tersedia = accItems.filter(i => i.qty_display > 5).length;
+          const sisaSedikit = accItems.filter(i => i.qty_display > 0 && i.qty_display <= 5).length;
+          const habis = accItems.filter(i => i.qty_display === 0).length;
           const accTotalPages = Math.ceil(filteredAcc.length / accPageSize);
           const pagedAcc = filteredAcc.slice((accPage - 1) * accPageSize, accPage * accPageSize);
           return (
@@ -1287,7 +1384,9 @@ export default function StockProductsPage() {
                     <thead>
                       <tr className="bg-muted">
                         <th className="px-3 sm:px-4 py-3 text-left font-bold text-[11px] uppercase tracking-wider text-foreground/60">Produk</th>
-                        <th className="px-3 sm:px-4 py-3 text-center font-bold text-[11px] uppercase tracking-wider text-foreground/60 w-20">Stok</th>
+                        <th className="px-3 sm:px-4 py-3 text-center font-bold text-[11px] uppercase tracking-wider text-foreground/60 w-28">Display</th>
+                        <th className="px-3 sm:px-4 py-3 text-center font-bold text-[11px] uppercase tracking-wider text-foreground/60 w-28">Gudang</th>
+                        <th className="px-3 sm:px-4 py-3 text-center font-bold text-[11px] uppercase tracking-wider text-foreground/60 w-20">Total</th>
                         <th className="px-3 sm:px-4 py-3 text-left font-bold text-[11px] uppercase tracking-wider text-foreground/60 hidden md:table-cell">Masuk Terkini</th>
                         <th className="px-3 sm:px-4 py-3 text-left font-bold text-[11px] uppercase tracking-wider text-foreground/60 hidden sm:table-cell">Harga</th>
                         <th className="px-3 sm:px-4 py-3 text-left font-bold text-[11px] uppercase tracking-wider text-foreground/60">Status</th>
@@ -1330,7 +1429,23 @@ export default function StockProductsPage() {
                               <p className="font-semibold text-sm text-foreground leading-tight line-clamp-2">{item.name}</p>
                             </td>
 
-                            {/* Stok */}
+                            {/* Display */}
+                            <td className="px-3 sm:px-4 py-3.5 text-center">
+                              <span className={cn("text-xl font-bold leading-none", item.qty_display === 0 ? "text-amber-600" : "text-emerald-600")}>
+                                {item.qty_display}
+                              </span>
+                              <p className="text-[10px] text-muted-foreground mt-0.5">display</p>
+                            </td>
+
+                            {/* Gudang */}
+                            <td className="px-3 sm:px-4 py-3.5 text-center">
+                              <span className={cn("text-xl font-bold leading-none", item.qty_gudang === 0 ? "text-muted-foreground" : "text-sky-600")}>
+                                {item.qty_gudang}
+                              </span>
+                              <p className="text-[10px] text-muted-foreground mt-0.5">gudang</p>
+                            </td>
+
+                            {/* Total */}
                             <td className="px-3 sm:px-4 py-3.5 text-center">
                               <span className={cn("text-xl font-bold leading-none", qtyCls)}>{qty}</span>
                               <p className="text-[10px] text-muted-foreground mt-0.5">unit</p>
@@ -1361,12 +1476,21 @@ export default function StockProductsPage() {
                             {/* Aksi */}
                             <td className="px-3 sm:px-4 py-3.5 text-right hidden sm:table-cell" onClick={e => e.stopPropagation()}>
                               {isSuperAdmin && (
-                                <Button
-                                  size="sm" variant="outline" className="h-7 text-xs gap-1"
-                                  onClick={() => { setAddStockTarget({ id: item.master_product_id, name: item.name }); setAddStockOpen(true); }}
-                                >
-                                  <TrendingUp className="w-3 h-3" /> Tambah Stok
-                                </Button>
+                                <div className="flex justify-end gap-1.5">
+                                  <Button
+                                    size="sm" variant="outline" className="h-7 text-xs gap-1"
+                                    disabled={item.qty_gudang <= 0}
+                                    onClick={() => { setToDisplayTarget({ id: item.master_product_id, name: item.name, qtyGudang: item.qty_gudang }); setToDisplayOpen(true); }}
+                                  >
+                                    <ArrowRightLeft className="w-3 h-3" /> Tarik Display
+                                  </Button>
+                                  <Button
+                                    size="sm" variant="outline" className="h-7 text-xs gap-1"
+                                    onClick={() => { setAddStockTarget({ id: item.master_product_id, name: item.name }); setAddStockOpen(true); }}
+                                  >
+                                    <TrendingUp className="w-3 h-3" /> Tambah Stok
+                                  </Button>
+                                </div>
                               )}
                             </td>
                           </tr>
@@ -1379,6 +1503,9 @@ export default function StockProductsPage() {
             </div>
           );
         })()}
+
+        {/* ── Servis (Sparepart & Biaya) Tab Content ── */}
+        {activeTab === "sparepart" && <ServiceSparepartPanel />}
 
         {/* ── Unit Tab Content ── */}
         <div className={activeTab !== "unit" ? "hidden" : "mt-5"}>
@@ -1835,6 +1962,22 @@ export default function StockProductsPage() {
       <UnitDetailDrawer unit={selectedUnit} onClose={() => setSelectedUnit(null)} onUpdate={handleRefresh} />
       <StatusLabelManager open={statusManagerOpen} onClose={() => setStatusManagerOpen(false)} statusLabels={statusLabels} onRefresh={() => { refetchLabels(); fetchSummary(); }} />
       <ImportStockModal open={importOpen} onOpenChange={setImportOpen} onSuccess={() => { handleRefresh(); refetchLabels(); }} />
+      <DeleteAllStockModal
+        open={deleteAllOpen}
+        scope={activeTab === "accessory" ? "accessory" : "unit"}
+        onClose={() => setDeleteAllOpen(false)}
+        onSuccess={() => {
+          setDeleteAllOpen(false);
+          handleRefresh();
+          if (activeTab === "accessory") fetchAccItems();
+          logActivity({
+            action: activeTab === "accessory" ? "delete_all_accessory_stock" : "delete_all_stock_units",
+            actor_id: user?.id,
+            actor_email: user?.email,
+            actor_role: role,
+          });
+        }}
+      />
 
       {/* Sold channel picker modal */}
       {inlineStatusUnit && inlineNewStatus === "sold" && (
@@ -1879,7 +2022,7 @@ export default function StockProductsPage() {
             <div className="space-y-0.5">
               <h3 className="text-sm font-semibold text-foreground">Tambah Stok Aksesoris</h3>
               {addStockTarget && (
-                <p className="text-xs text-muted-foreground">{addStockTarget.name}</p>
+                <p className="text-xs text-muted-foreground">{addStockTarget.name} — stok masuk ke gudang</p>
               )}
             </div>
 
@@ -1958,6 +2101,58 @@ export default function StockProductsPage() {
                 onClick={handleAddStock}
               >
                 {addStockSubmitting ? <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" /> : "Simpan"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {toDisplayOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setToDisplayOpen(false)} />
+          <div className="relative z-10 bg-card rounded-2xl border border-border shadow-2xl w-full max-w-sm p-5 space-y-4">
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-semibold text-foreground">Tarik Stok ke Display</h3>
+              {toDisplayTarget && (
+                <p className="text-xs text-muted-foreground">
+                  {toDisplayTarget.name} — gudang {toDisplayTarget.qtyGudang} unit
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Jumlah ke Display</label>
+              <Input
+                type="number" min="1" max={toDisplayTarget?.qtyGudang ?? undefined} placeholder="Contoh: 5"
+                value={toDisplayQty} onChange={e => setToDisplayQty(e.target.value)}
+                className="h-9 text-sm"
+              />
+              {toDisplayTarget && Number(toDisplayQty) > toDisplayTarget.qtyGudang && (
+                <p className="text-xs text-destructive">Maksimal {toDisplayTarget.qtyGudang} unit (stok gudang).</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Catatan (opsional)</label>
+              <Input
+                placeholder="Contoh: Restock display"
+                value={toDisplayNotes} onChange={e => setToDisplayNotes(e.target.value)}
+                className="h-9 text-sm"
+              />
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <Button variant="outline" className="flex-1" onClick={() => { setToDisplayOpen(false); setToDisplayTarget(null); setToDisplayQty(""); setToDisplayNotes(""); }}>
+                Batal
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={
+                  !toDisplayTarget || !toDisplayQty || Number(toDisplayQty) <= 0 ||
+                  Number(toDisplayQty) > toDisplayTarget.qtyGudang || toDisplaySubmitting
+                }
+                onClick={handleMoveToDisplay}
+              >
+                {toDisplaySubmitting ? <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" /> : "Simpan"}
               </Button>
             </div>
           </div>

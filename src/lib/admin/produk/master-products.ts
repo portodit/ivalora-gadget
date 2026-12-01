@@ -1,22 +1,18 @@
 // ── Shared constants & helpers for Master Data Produk ──────────────────────
 
 export type ProductCategory = "iphone" | "ipad" | "accessory" | "macbook" | "watch" | "airpods";
-export type WarrantyType = "resmi_bc" | "ibox" | "inter" | "whitelist" | "digimap" | "resmi";
+export type WarrantyType = "resmi_bc" | "ibox" | "digimap" | "blibli";
 
 /**
  * Warranty category for catalog grouping.
- * resmi_bc: Bea Cukai / Official Import
- * resmi_indonesia: iBox, Digimap, Blibli, dll
- * inter: International
- * whitelist: Whitelist Terdaftar
+ * resmi_bc: Bea Cukai
+ * resmi_indonesia: iBox, Digimap, Blibli
  */
-export type WarrantyCategory = "resmi_bc" | "resmi_indonesia" | "inter" | "whitelist";
+export type WarrantyCategory = "resmi_bc" | "resmi_indonesia";
 
 export const WARRANTY_CATEGORY_LABELS: Record<WarrantyCategory, string> = {
   resmi_bc: "Resmi BC (Bea Cukai)",
   resmi_indonesia: "Resmi Indonesia",
-  inter: "Inter",
-  whitelist: "Whitelist",
 };
 
 /** Map warranty_type ke warranty_category */
@@ -24,9 +20,13 @@ export const WARRANTY_TO_CATEGORY: Record<WarrantyType, WarrantyCategory> = {
   resmi_bc: "resmi_bc",
   ibox: "resmi_indonesia",
   digimap: "resmi_indonesia",
-  resmi: "resmi_indonesia",
-  inter: "inter",
-  whitelist: "whitelist",
+  blibli: "resmi_indonesia",
+};
+
+/** Sebaliknya: tipe garansi yang termasuk tiap kelompok */
+export const WARRANTY_CATEGORY_TYPES: Record<WarrantyCategory, WarrantyType[]> = {
+  resmi_bc: ["resmi_bc"],
+  resmi_indonesia: ["ibox", "digimap", "blibli"],
 };
 
 export const CATEGORY_LABELS: Record<ProductCategory, string> = {
@@ -41,20 +41,22 @@ export const CATEGORY_LABELS: Record<ProductCategory, string> = {
 export const WARRANTY_LABELS: Record<WarrantyType, string> = {
   resmi_bc: "Resmi BC",
   ibox: "Resmi iBox",
-  inter: "Inter",
-  whitelist: "Whitelist",
   digimap: "Resmi Digimap",
-  resmi: "Resmi",
+  blibli: "Resmi Blibli",
 };
 
 export const WARRANTY_LABELS_LONG: Record<WarrantyType, string> = {
   resmi_bc: "Resmi Bea Cukai (BC)",
   ibox: "Resmi Indonesia (iBox)",
-  inter: "Internasional (Inter)",
-  whitelist: "Whitelist Terdaftar",
   digimap: "Resmi Indonesia (Digimap)",
-  resmi: "Resmi Apple Indonesia",
+  blibli: "Resmi Indonesia (Blibli)",
 };
+
+/**
+ * Garansi yang dipakai otomatis untuk kategori yang tidak punya
+ * varian garansi (iPad, MacBook, Watch, AirPods).
+ */
+export const FIXED_RESMI_WARRANTY: WarrantyType = "blibli";
 
 export const STORAGE_OPTIONS = [16, 32, 64, 128, 256, 512, 1024, 2048];
 
@@ -107,4 +109,23 @@ export function formatStorage(gb: number | null): string {
 export function formatSize(mm: number | null): string {
   if (!mm) return "—";
   return `${mm}mm`;
+}
+
+/**
+ * Label produk satu baris, mengikuti kolom Master Produk:
+ * seri + storage + warna + tipe garansi.
+ * Contoh: "iPhone 11 64 GB Black Resmi Bea Cukai (BC)".
+ */
+export function formatProductLabel(
+  p: { series: string; storage_gb?: number | null; color?: string | null },
+  warrantyLabel?: string | null,
+): string {
+  return [
+    p.series,
+    p.storage_gb ? formatStorage(p.storage_gb) : null,
+    p.color || null,
+    warrantyLabel || null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

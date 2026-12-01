@@ -1,0 +1,17 @@
+-- ============================================================
+-- REMOVED: Unique constraint on email in user_profiles
+-- ============================================================
+-- Alasan: Email sekarang boleh sama di role berbeda
+-- (admin vs customer) karena menggunakan auth system terpisah.
+-- Uniqueness email tetap dijamin oleh Supabase auth.users
+-- secara natural (satu email per auth system).
+--
+-- Contoh:
+-- - admin@gmail.com (admin auth) + admin@gmail.com (customer auth) = BOLEH
+-- - admin@gmail.com (admin auth) + admin@gmail.com (admin auth) = TIDAK BOLEH
+--
+-- History: Constraint ini awalnya ditambahkan untuk mencegah
+-- email conflict, tapi sekarang dihapus karena logika email
+-- sudah diperbaiki dengan mengizinkan email di role berbeda.
+-- ============================================================
+ALTER TABLE public.user_profiles DROP CONSTRAINT IF EXISTS user_profiles_email_unique;

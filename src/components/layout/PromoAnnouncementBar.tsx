@@ -58,7 +58,7 @@ export function usePromoBar() {
           if (end.getTime() > Date.now()) setFlashEndTime(end);
         }
       }
-      const { data: scData } = await (supabase as any).from("sale_campaigns").select("campaign_name, gradient_start, gradient_end, start_time, end_time, is_active").eq("is_active", true).limit(1).single();
+      const { data: scData } = await (supabase as any).from("sale_campaigns").select("campaign_name, gradient_start, gradient_end, start_time, end_time, is_active").eq("is_active", true).limit(1).maybeSingle();
       if (scData) {
         const now = Date.now();
         if (new Date(scData.start_time).getTime() <= now && new Date(scData.end_time).getTime() > now) {

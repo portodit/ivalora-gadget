@@ -82,16 +82,16 @@ function parseStorage(v: string): number | null {
   return null;
 }
 
-// Valid enum values: ibox | resmi_bc | whitelist | digimap | inter | resmi | null
+// Valid enum values: resmi_bc | ibox | digimap | blibli | null
+// Tipe 'inter' dan 'whitelist' sudah dihapus dari sistem → null.
 function normalizeWarranty(v: string): string | null {
   const s = v.toLowerCase().trim();
   if (!s || s === "-") return null;
   if (s.includes("ibox")) return "ibox";
   if (s.includes("digimap")) return "digimap";
-  if (s.includes("whitelist")) return "whitelist";
+  if (s.includes("blibli")) return "blibli";
   if (s.includes("resmi bc") || s.includes("resmi_bc")) return "resmi_bc";
-  if (s.includes("inter") || s === "international") return "inter";
-  if (s.includes("resmi") || s.includes("resmi indo")) return "resmi";
+  if (s.includes("resmi")) return "blibli";
   return null;
 }
 

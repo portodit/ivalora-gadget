@@ -102,6 +102,9 @@ export default function AdminRegisterPage() {
     const rcToken = await getToken("register");
     if (rcToken) await verifyToken(rcToken, "register");
 
+    // Proceed with admin registration
+    // Email can be the same as customer - they are separate auth systems
+
     const { error } = await supabase.auth.signUp({
       email: data.email,
       password: data.password,
@@ -118,7 +121,7 @@ export default function AdminRegisterPage() {
     if (error) {
       setServerError(
         error.message.includes("already registered")
-          ? "Email ini sudah terdaftar."
+          ? "Email ini sudah terdaftar sebagai admin/staff."
           : error.message,
       );
       return;

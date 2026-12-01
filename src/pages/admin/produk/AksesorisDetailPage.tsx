@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import {
-  ArrowLeft, TrendingUp, Package2, CalendarDays, Banknote, History, Plus, Tag,
+  ArrowLeft, TrendingUp, Package2, CalendarDays, Banknote, History, Plus, Tag, ArrowRightLeft,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/admin/AuthContext";
@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/admin/produk/stock-units";
+import { addStockToGudang, moveToDisplay } from "@/lib/admin/produk/accessory-stock";
 
 const MOVEMENT_LABELS: Record<string, {
   label: string;
@@ -23,6 +24,7 @@ const MOVEMENT_LABELS: Record<string, {
   isOut: boolean;
 }> = {
   purchase:    { label: "Masuk Stok",       badgeCls: "bg-emerald-100 border-emerald-300 text-emerald-700", dotCls: "bg-emerald-500", isOut: false },
+  display_restock: { label: "Tarik ke Display", badgeCls: "bg-sky-100 border-sky-300 text-sky-700", dotCls: "bg-sky-500", isOut: false },
   bonus_sale:  { label: "Bonus",            badgeCls: "bg-violet-100 border-violet-300 text-violet-700",   dotCls: "bg-violet-500",  isOut: true  },
   direct_sale: { label: "Penjualan Satuan", badgeCls: "bg-orange-100 border-orange-300 text-orange-700",   dotCls: "bg-orange-500",  isOut: true  },
   adjustment:  { label: "Penyesuaian",      badgeCls: "bg-blue-100 border-blue-300 text-blue-700",         dotCls: "bg-blue-500",    isOut: false },
@@ -32,6 +34,7 @@ interface LedgerEntry {
   id: string;
   qty: number;
   movement_type: string;
+  stock_area: "display" | "gudang";
   transaction_date: string;
   notes: string | null;
   created_at: string;
@@ -43,6 +46,8 @@ interface ProductInfo {
   name: string;
   base_price: number | null;
   qty_remaining: number;
+  qty_display: number;
+  qty_gudang: number;
 }
 
 export default function AksesorisDetailPage() {
@@ -64,14 +69,20 @@ export default function AksesorisDetailPage() {
   const [addNotes, setAddNotes] = useState("");
   const [addSubmitting, setAddSubmitting] = useState(false);
 
+  // Tarik ke display (gudang → display)
+  const [displayOpen, setDisplayOpen] = useState(false);
+  const [displayQty, setDisplayQty] = useState("");
+  const [displayNotes, setDisplayNotes] = useState("");
+  const [displaySubmitting, setDisplaySubmitting] = useState(false);
+
   const fetchData = useCallback(async () => {
     if (!masterId) return;
     setLoading(true);
     const [masterRes, summaryRes, ledgerRes] = await Promise.all([
       supabase.from("master_products").select("series, base_price").eq("id", masterId).single(),
-      supabase.from("accessory_stock_summary").select("qty_remaining").eq("master_product_id", masterId).single(),
+      supabase.from("accessory_stock_summary").select("qty_remaining, qty_display, qty_gudang").eq("master_product_id", masterId).single(),
       supabase.from("accessory_stock_ledger")
-        .select("id, qty, movement_type, transaction_date, notes, created_at, unit_price")
+        .select("id, qty, movement_type, stock_area, transaction_date, notes, created_at, unit_price")
         .eq("master_product_id", masterId)
         .order("transaction_date", { ascending: true })
         .order("created_at", { ascending: true }),
@@ -79,11 +90,14 @@ export default function AksesorisDetailPage() {
 
     const rawLedger = (ledgerRes.data as any[]) ?? [];
 
-    // Compute running balance (oldest → newest)
-    let running = 0;
+    // Compute running balance per bucket (display & gudang), oldest → newest
+    const runningDisplay: Record<string, number> = {};
+    const runningGudang: Record<string, number> = {};
     const withBalance = rawLedger.map((e: any) => {
-      running += e.qty;
-      return { ...e, runningBalance: running };
+      const area = e.stock_area === "display" ? "display" : "gudang";
+      const bucket = area === "display" ? runningDisplay : runningGudang;
+      bucket[e.master_product_id ?? "x"] = (bucket[e.master_product_id ?? "x"] ?? 0) + e.qty;
+      return { ...e, stock_area: area, runningBalance: bucket[e.master_product_id ?? "x"] };
     });
 
     // Display: newest first
@@ -93,6 +107,8 @@ export default function AksesorisDetailPage() {
       name: (masterRes.data as any)?.series ?? "Produk",
       base_price: (masterRes.data as any)?.base_price ?? null,
       qty_remaining: (summaryRes.data as any)?.qty_remaining ?? 0,
+      qty_display: (summaryRes.data as any)?.qty_display ?? 0,
+      qty_gudang: (summaryRes.data as any)?.qty_gudang ?? 0,
     });
     setLedger(withBalance);
     setLoading(false);
@@ -103,25 +119,56 @@ export default function AksesorisDetailPage() {
   const handleAddStock = async () => {
     if (!masterId || !addQty || Number(addQty) <= 0) return;
     setAddSubmitting(true);
-    const { error } = await supabase.from("accessory_stock_ledger").insert({
-      master_product_id: masterId,
-      qty: Number(addQty),
-      movement_type: "purchase",
-      transaction_date: addDate,
-      notes: addNotes.trim() || null,
-      unit_price: addPrice && Number(addPrice) > 0 ? Number(addPrice) : null,
-    });
-    setAddSubmitting(false);
-    if (error) {
-      toast({ title: "Gagal menyimpan", description: error.message, variant: "destructive" });
+    try {
+      await addStockToGudang({
+        masterProductId: masterId,
+        qty: Number(addQty),
+        unitPrice: addPrice && Number(addPrice) > 0 ? Number(addPrice) : null,
+        notes: addNotes.trim() || null,
+        transactionDate: addDate,
+      });
+    } catch (err) {
+      setAddSubmitting(false);
+      toast({
+        title: "Gagal menyimpan",
+        description: err instanceof Error ? err.message : "Terjadi kesalahan",
+        variant: "destructive",
+      });
       return;
     }
+    setAddSubmitting(false);
     toast({ title: "Stok berhasil ditambahkan" });
     setAddOpen(false);
     setAddQty("");
     setAddPrice("");
     setAddNotes("");
     setAddDate(format(new Date(), "yyyy-MM-dd"));
+    fetchData();
+  };
+
+  const handleMoveToDisplay = async () => {
+    if (!masterId || !displayQty || Number(displayQty) <= 0) return;
+    setDisplaySubmitting(true);
+    try {
+      await moveToDisplay({
+        masterProductId: masterId,
+        qty: Number(displayQty),
+        notes: displayNotes.trim() || "Tarik ke display",
+      });
+    } catch (err) {
+      setDisplaySubmitting(false);
+      toast({
+        title: "Gagal menarik stok",
+        description: err instanceof Error ? err.message : "Terjadi kesalahan",
+        variant: "destructive",
+      });
+      return;
+    }
+    setDisplaySubmitting(false);
+    toast({ title: "Stok ditarik ke display", description: `${displayQty} unit` });
+    setDisplayOpen(false);
+    setDisplayQty("");
+    setDisplayNotes("");
     fetchData();
   };
 
@@ -212,9 +259,18 @@ export default function AksesorisDetailPage() {
             </div>
           </div>
           {isSuperAdmin && !loading && (
-            <Button size="sm" className="gap-1.5 shrink-0" onClick={() => setAddOpen(true)}>
-              <Plus className="w-3.5 h-3.5" /> Tambah Stok
-            </Button>
+            <div className="flex gap-1.5 shrink-0">
+              <Button
+                size="sm" variant="outline" className="gap-1.5"
+                disabled={(product?.qty_gudang ?? 0) <= 0}
+                onClick={() => setDisplayOpen(true)}
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" /> Tarik Display
+              </Button>
+              <Button size="sm" className="gap-1.5" onClick={() => setAddOpen(true)}>
+                <Plus className="w-3.5 h-3.5" /> Tambah Stok
+              </Button>
+            </div>
           )}
         </div>
 
@@ -225,14 +281,41 @@ export default function AksesorisDetailPage() {
           </div>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {/* Stok Sisa */}
+            {/* Stok Display */}
+            <div className={cn(
+              "rounded-xl border bg-card px-3 sm:px-4 py-3.5 flex flex-col gap-1",
+              product!.qty_display === 0 ? "border-amber-200" : "border-border"
+            )}>
+              <div className="flex items-center gap-1.5">
+                <Package2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground leading-none">Display</span>
+              </div>
+              <p className={cn("text-2xl sm:text-3xl font-bold leading-none mt-1",
+                product!.qty_display === 0 ? "text-amber-600" : "text-emerald-600"
+              )}>{product!.qty_display}</p>
+              <p className="text-[11px] text-muted-foreground">unit di etalase</p>
+            </div>
+
+            {/* Stok Gudang */}
+            <div className="rounded-xl border border-border bg-card px-3 sm:px-4 py-3.5 flex flex-col gap-1">
+              <div className="flex items-center gap-1.5">
+                <Package2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground leading-none">Gudang</span>
+              </div>
+              <p className={cn("text-2xl sm:text-3xl font-bold leading-none mt-1",
+                product!.qty_gudang === 0 ? "text-muted-foreground" : "text-sky-600"
+              )}>{product!.qty_gudang}</p>
+              <p className="text-[11px] text-muted-foreground">unit di gudang</p>
+            </div>
+
+            {/* Total */}
             <div className={cn(
               "rounded-xl border bg-card px-3 sm:px-4 py-3.5 flex flex-col gap-1",
               qtyStatus === "habis" ? "border-red-200" : qtyStatus === "sedikit" ? "border-amber-200" : "border-border"
             )}>
               <div className="flex items-center gap-1.5">
                 <Package2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground leading-none">Stok Sisa</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground leading-none">Total</span>
               </div>
               <p className={cn("text-2xl sm:text-3xl font-bold leading-none mt-1",
                 qtyStatus === "habis" ? "text-red-600" : qtyStatus === "sedikit" ? "text-amber-600" : "text-emerald-600"
@@ -403,6 +486,14 @@ export default function AksesorisDetailPage() {
                             <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", info.dotCls)} />
                             {info.label}
                           </span>
+                          <span className={cn(
+                            "inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ml-1",
+                            entry.stock_area === "display"
+                              ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                              : "bg-slate-50 border-slate-200 text-slate-600"
+                          )}>
+                            {entry.stock_area === "display" ? "Display" : "Gudang"}
+                          </span>
                           {entry.notes && (
                             <p className="text-[11px] text-muted-foreground leading-snug">{entry.notes}</p>
                           )}
@@ -452,6 +543,14 @@ export default function AksesorisDetailPage() {
                             )}>
                               <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", info.dotCls)} />
                               {info.label}
+                            </span>
+                            <span className={cn(
+                              "inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border",
+                              entry.stock_area === "display"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                : "bg-slate-50 border-slate-200 text-slate-600"
+                            )}>
+                              {entry.stock_area === "display" ? "Display" : "Gudang"}
                             </span>
                             <p className="text-[11px] text-muted-foreground">
                               {entry.transaction_date
@@ -549,6 +648,54 @@ export default function AksesorisDetailPage() {
               {addSubmitting
                 ? <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
                 : <TrendingUp className="w-3.5 h-3.5" />}
+              Simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Tarik ke Display Modal ── */}
+      <Dialog open={displayOpen} onOpenChange={setDisplayOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Tarik Stok ke Display</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3.5 py-1">
+            <p className="text-xs text-muted-foreground">
+              Produk: <span className="font-semibold text-foreground">{product?.name}</span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Stok gudang saat ini: <span className="font-semibold text-foreground">{product?.qty_gudang ?? 0} unit</span>
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground">Jumlah ke Display</label>
+              <Input
+                type="number" min="1" max={product?.qty_gudang ?? undefined} placeholder="0"
+                value={displayQty} onChange={e => setDisplayQty(e.target.value)}
+                className="h-9 text-sm"
+              />
+              {product && Number(displayQty) > product.qty_gudang && (
+                <p className="text-xs text-destructive">Maksimal {product.qty_gudang} unit (stok gudang).</p>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground">Catatan (opsional)</label>
+              <Input placeholder="Restock display" value={displayNotes} onChange={e => setDisplayNotes(e.target.value)} className="h-9" />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 pt-1">
+            <Button variant="outline" onClick={() => setDisplayOpen(false)}>Batal</Button>
+            <Button
+              onClick={handleMoveToDisplay}
+              disabled={
+                !displayQty || Number(displayQty) <= 0 ||
+                (product ? Number(displayQty) > product.qty_gudang : true) || displaySubmitting
+              }
+              className="gap-1.5"
+            >
+              {displaySubmitting
+                ? <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                : <ArrowRightLeft className="w-3.5 h-3.5" />}
               Simpan
             </Button>
           </DialogFooter>

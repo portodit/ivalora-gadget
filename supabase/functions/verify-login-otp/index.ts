@@ -48,7 +48,11 @@ serve(async (req) => {
     if (new Date(expiresAt) < new Date()) {
       // Clear expired OTP
       await supabase.auth.admin.updateUserById(user_id, {
-        user_metadata: { login_otp: null, login_otp_expires: null },
+        user_metadata: {
+          ...(user.user_metadata ?? {}),
+          login_otp: null,
+          login_otp_expires: null,
+        },
       });
       return new Response(
         JSON.stringify({ error: "Kode OTP sudah kedaluwarsa. Silakan minta kode baru." }),
@@ -64,9 +68,13 @@ serve(async (req) => {
       );
     }
 
-    // Clear OTP after successful verification
+    // Clear OTP after successful verification (merge, metadata lain tetap ada)
     await supabase.auth.admin.updateUserById(user_id, {
-      user_metadata: { login_otp: null, login_otp_expires: null },
+      user_metadata: {
+        ...(user.user_metadata ?? {}),
+        login_otp: null,
+        login_otp_expires: null,
+      },
     });
 
     console.log(`OTP verified for user ${user_id}`);

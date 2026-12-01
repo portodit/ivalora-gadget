@@ -27,6 +27,7 @@ import {
   Gift,
   Truck,
   PackageCheck,
+  RefreshCcw,
 } from "lucide-react";
 import logoHorizontal from "@/assets/logo-horizontal.png";
 import logoIcon from "@/assets/logo-icon.svg";
@@ -78,6 +79,7 @@ const superAdminNavItems: NavItem[] = [
       { title: "Faktur", url: "/admin/penjualan/faktur", icon: FileText },
       { title: "Kanal Pembayaran", url: "/admin/penjualan/kanal-pembayaran", icon: CreditCard },
       { title: "Verifikasi Unit Masuk", url: "/admin/verifikasi-unit-masuk", icon: PackageCheck },
+      { title: "Trade-In", url: "/admin/tukar-tukar", icon: RefreshCcw },
       { title: "Ulasan", url: "/admin/ulasan", icon: MessageSquareText },
     ],
   },
@@ -113,6 +115,7 @@ const adminBranchNavItems: NavItem[] = [
       { title: "Faktur", url: "/admin/penjualan/faktur", icon: FileText },
       { title: "Kanal Pembayaran", url: "/admin/penjualan/kanal-pembayaran", icon: CreditCard },
       { title: "Verifikasi Unit Masuk", url: "/admin/verifikasi-unit-masuk", icon: PackageCheck },
+      { title: "Trade-In", url: "/admin/tukar-tukar", icon: RefreshCcw },
     ],
   },
   { title: "Laporan & Analitika", url: "/admin/laporan", icon: BarChart3 },

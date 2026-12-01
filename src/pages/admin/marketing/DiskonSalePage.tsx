@@ -55,9 +55,8 @@ interface ComboInfo {
 const WARRANTY_SHORT: Record<string, string> = {
   resmi_bc: "Resmi BC",
   ibox: "iBox",
-  inter: "Inter",
-  whitelist: "Whitelist",
   digimap: "Digimap",
+  blibli: "Blibli",
 };
 
 const PAGE_SIZE = 12;

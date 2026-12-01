@@ -63,6 +63,9 @@ import {
   ProductCategory,
   WarrantyType,
   WARRANTY_LABELS,
+  WARRANTY_CATEGORY_LABELS,
+  WARRANTY_CATEGORY_TYPES,
+  WarrantyCategory,
   HAS_SIZE_CATEGORIES,
   HAS_STORAGE_CATEGORIES,
   HAS_COLOR_CATEGORIES,
@@ -130,6 +133,7 @@ export default function MasterProductsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [filterWarranty, setFilterWarranty] = useState<string>("all");
+  const [filterWarrantyGroup, setFilterWarrantyGroup] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("active");
   const [filterBranch, setFilterBranch] = useState<string>("all");
   const [filterUnit, setFilterUnit] = useState<string>("all");
@@ -192,7 +196,7 @@ export default function MasterProductsPage() {
   // Reset page on filter change
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, filterCategory, filterWarranty, filterStatus, filterBranch, filterUnit, filterCatalog, pageSize]);
+  }, [debouncedSearch, filterCategory, filterWarranty, filterWarrantyGroup, filterStatus, filterBranch, filterUnit, filterCatalog, pageSize]);
 
   // ─── Fetch branches ──────────────────────────────────────
   useEffect(() => {
@@ -206,11 +210,12 @@ export default function MasterProductsPage() {
 
   // ─── Fetch warranty labels ────────────────────────────────
   const fetchWarrantyLabels = useCallback(async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("warranty_labels")
       .select("*")
       .order("sort_order", { ascending: true });
-    if (data) setWarrantyLabels(data as WarrantyLabel[]);
+    // sort_order belum ada di sebagian DB → query gagal, pakai label statis.
+    if (!error && data) setWarrantyLabels(data as WarrantyLabel[]);
   }, []);
 
   useEffect(() => { fetchWarrantyLabels(); }, [fetchWarrantyLabels]);
@@ -252,9 +257,7 @@ export default function MasterProductsPage() {
           resmi_bc: 'RESMI BEACUKAI',
           ibox: 'RESMI INDONESIA',
           digimap: 'RESMI INDONESIA',
-          resmi: 'RESMI INDONESIA',
-          inter: 'INTER',
-          whitelist: 'WHITELIST'
+          blibli: 'RESMI INDONESIA'
         };
         function getWarrantyGroup(wt: string | null): string {
           if (!wt) return 'RESMI INDONESIA';
@@ -296,6 +299,12 @@ export default function MasterProductsPage() {
       }
       if (filterCategory !== "all") query = query.eq("category", filterCategory as ProductCategory);
       if (filterWarranty !== "all") query = query.eq("warranty_type", filterWarranty as WarrantyType);
+      if (filterWarrantyGroup !== "all") {
+        query = query.in(
+          "warranty_type",
+          WARRANTY_CATEGORY_TYPES[filterWarrantyGroup as WarrantyCategory],
+        );
+      }
       if (filterStatus === "active") query = query.eq("is_active", true);
       if (filterStatus === "inactive") query = query.eq("is_active", false);
 
@@ -320,9 +329,7 @@ export default function MasterProductsPage() {
           resmi_bc: 'RESMI BEACUKAI',
           ibox: 'RESMI INDONESIA',
           digimap: 'RESMI INDONESIA',
-          resmi: 'RESMI INDONESIA',
-          inter: 'INTER',
-          whitelist: 'WHITELIST'
+          blibli: 'RESMI INDONESIA'
         };
         function getWarrantyGroup(wt: string | null): string {
           if (!wt) return 'RESMI INDONESIA';
@@ -368,9 +375,7 @@ export default function MasterProductsPage() {
           resmi_bc: 'RESMI BEACUKAI',
           ibox: 'RESMI INDONESIA',
           digimap: 'RESMI INDONESIA',
-          resmi: 'RESMI INDONESIA',
-          inter: 'INTER',
-          whitelist: 'WHITELIST'
+          blibli: 'RESMI INDONESIA'
         };
         const getWG = (wt: string | null) => wt ? (WAR_MAP[wt] || wt) : 'RESMI INDONESIA';
 
@@ -402,7 +407,7 @@ export default function MasterProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, debouncedSearch, filterCategory, filterWarranty, filterStatus, filterUnit, filterCatalog, filterBranch]);
+  }, [page, pageSize, debouncedSearch, filterCategory, filterWarranty, filterWarrantyGroup, filterStatus, filterUnit, filterCatalog, filterBranch]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -448,9 +453,7 @@ export default function MasterProductsPage() {
       resmi_bc: 'RESMI BEACUKAI',
       ibox: 'RESMI INDONESIA',
       digimap: 'RESMI INDONESIA',
-      resmi: 'RESMI INDONESIA',
-      inter: 'INTER',
-      whitelist: 'WHITELIST'
+      blibli: 'RESMI INDONESIA'
     };
     const getWG = (wt: string | null) => wt ? (WAR_MAP[wt] || wt) : 'RESMI INDONESIA';
     const wg = getWG(product.warranty_type);
@@ -718,6 +721,17 @@ export default function MasterProductsPage() {
               <SelectItem value="all">Semua Tipe</SelectItem>
               {warrantyOptionsForFilter.map((w) => (
                 <SelectItem key={w.key} value={w.key}>{w.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterWarrantyGroup} onValueChange={setFilterWarrantyGroup}>
+            <SelectTrigger className="h-9 w-44">
+              <SelectValue placeholder="Kelompok" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Kelompok</SelectItem>
+              {Object.entries(WARRANTY_CATEGORY_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>{label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -1229,12 +1243,13 @@ export default function MasterProductsPage() {
             <div className="flex items-center justify-between">
               <SheetTitle className="text-base font-semibold">Filter Produk</SheetTitle>
               {/* Active filter count + reset */}
-              {(filterCategory !== "all" || filterWarranty !== "all" || filterStatus !== "active" || filterBranch !== "all" || filterUnit !== "all" || filterCatalog !== "all") && (
+              {(filterCategory !== "all" || filterWarranty !== "all" || filterWarrantyGroup !== "all" || filterStatus !== "active" || filterBranch !== "all" || filterUnit !== "all" || filterCatalog !== "all") && (
                 <button
                   className="flex items-center gap-1 text-xs text-destructive font-medium hover:opacity-70 transition-opacity"
                   onClick={() => {
                     setFilterCategory("all");
                     setFilterWarranty("all");
+                    setFilterWarrantyGroup("all");
                     setFilterStatus("active");
                     setFilterBranch("all");
                     setFilterUnit("all");
@@ -1264,6 +1279,26 @@ export default function MasterProductsPage() {
                     }`}
                   >
                     {w.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Kelompok garansi */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Kelompok Garansi</p>
+              <div className="flex flex-wrap gap-2">
+                {[{ key: "all", label: "Semua" }, ...Object.entries(WARRANTY_CATEGORY_LABELS).map(([key, label]) => ({ key, label }))].map((g) => (
+                  <button
+                    key={g.key}
+                    onClick={() => setFilterWarrantyGroup(g.key)}
+                    className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${
+                      filterWarrantyGroup === g.key
+                        ? "bg-foreground text-background border-foreground"
+                        : "bg-background text-foreground border-border hover:border-foreground/40"
+                    }`}
+                  >
+                    {g.label}
                   </button>
                 ))}
               </div>

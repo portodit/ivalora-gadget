@@ -1,0 +1,27 @@
+[stop]
+OUT: 
+ERR: 
+
+[reset_pg_pass]
+OUT: ALTER ROLE
+ERR: 
+
+[check_db]
+OUT: lesavi_db
+ERR: 
+
+[create_db]
+OUT: ERROR:  database "lesavi_db" already exists
+DB exists
+ERR: 
+
+[create_ext]
+OUT: CREATE EXTENSION
+ERR: 
+
+[migrate]
+OUT: undefined
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command "drizzle-kit" not found
+Migration attempted
+ERR: 
+

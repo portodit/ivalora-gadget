@@ -82,6 +82,7 @@ export default function AdminLoginPage() {
   const [otpLoading,     setOtpLoading]     = useState(false);
   const [otpError,       setOtpError]       = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [localOtp,        setLocalOtp]        = useState<string | null>(null);
   const [magicSent,      setMagicSent]      = useState(false);
   const [magicLoading,   setMagicLoading]   = useState(false);
 
@@ -116,6 +117,7 @@ export default function AdminLoginPage() {
         setOtpUserId(userId);
         setOtpEmail(email);
         setOtpStep(true);
+        loadLocalOtp();
         const elapsed = Math.floor((Date.now() - ts) / 1000);
         const remaining = Math.max(0, 60 - elapsed);
         if (remaining > 0) setResendCooldown(remaining);
@@ -207,8 +209,24 @@ export default function AdminLoginPage() {
       if (fnError) throw fnError;
       if (fnData?.error) throw new Error(fnData.error);
       setResendCooldown(60);
+      await loadLocalOtp();
     } catch (err: any) {
       setOtpError("Gagal mengirim kode verifikasi: " + (err.message || "Unknown error"));
+    }
+  };
+
+  // Stack lokal tidak punya server SMTP, jadi edge function hanya menyimpan kode
+  // di user metadata. Di mode dev kode itu ditampilkan langsung di halaman ini.
+  const loadLocalOtp = async () => {
+    if (!import.meta.env.DEV) return;
+    try {
+      const { data } = await supabase.auth.getUser();
+      const code = data.user?.user_metadata?.login_otp;
+      if (!code) return;
+      setLocalOtp(code);
+      setOtpDigits(String(code).slice(0, 6).split(""));
+    } catch {
+      /* dev-only helper, abaikan kegagalan */
     }
   };
 
@@ -263,6 +281,7 @@ export default function AdminLoginPage() {
         return;
       }
       markOtpVerified(otpUserId!);
+      setLocalOtp(null);
       await proceedAfterOtp(otpUserId!, otpEmail!);
     } catch (err: any) {
       setOtpError(err.message || "Verifikasi gagal");
@@ -365,8 +384,18 @@ export default function AdminLoginPage() {
               <Label>Verifikasi OTP</Label>
               <H2 className="tracking-tight whitespace-nowrap">Masukkan kode konfirmasi</H2>
               <BodySm className="text-muted-foreground">
-                Kode 6 digit telah dikirim ke{" "}
-                <BodyMd as="span" className="font-bold text-foreground">{otpEmail}</BodyMd>
+                {import.meta.env.DEV ? (
+                  <>
+                    Kode 6 digit untuk{" "}
+                    <BodyMd as="span" className="font-bold text-foreground">{otpEmail}</BodyMd>
+                    {" "}(mode lokal, tanpa email)
+                  </>
+                ) : (
+                  <>
+                    Kode 6 digit telah dikirim ke{" "}
+                    <BodyMd as="span" className="font-bold text-foreground">{otpEmail}</BodyMd>
+                  </>
+                )}
               </BodySm>
             </div>
 
@@ -378,6 +407,17 @@ export default function AdminLoginPage() {
               hasError={!!otpError}
               disabled={otpLoading}
             />
+
+            {localOtp && import.meta.env.DEV && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-center">
+                <BodySm className="text-muted-foreground">
+                  Mode lokal (tanpa SMTP) — kode OTP:
+                </BodySm>
+                <div className="mt-1 font-mono text-2xl font-bold tracking-[0.4em] text-foreground">
+                  {localOtp}
+                </div>
+              </div>
+            )}
 
             {otpError && <FormAlert variant="error">{otpError}</FormAlert>}
 
@@ -449,6 +489,7 @@ export default function AdminLoginPage() {
                   clearOtpStep();
                   setOtpStep(false);
                   setOtpDigits(Array(6).fill(""));
+                  setLocalOtp(null);
                   setMagicSent(false);
                   supabase.auth.signOut();
                 }}

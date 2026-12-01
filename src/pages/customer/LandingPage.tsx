@@ -3,9 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   Star, ChevronRight, MapPin, Clock, Phone, MessageCircle,
   ArrowRight, ShoppingBag, Instagram, Zap, X, Tag, ChevronLeft,
+  ClipboardCheck, BadgeCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PublicNavbar } from "@/components/layout/PublicNavbar";
+import { TradeInDevice } from "@/components/trade-in/TradeInDevice";
 import { supabase } from "@/integrations/supabase/client";
 import { useLocale } from "@/contexts/shared/LocaleContext";
 import logoHorizontal from "@/assets/logo-horizontal.svg";
@@ -392,7 +394,7 @@ export default function LandingPage() {
       }
 
       // Fetch active sale campaign (public read via RLS)
-      const { data: scData } = await (supabase as any).from("sale_campaigns").select("*").eq("is_active", true).limit(1).single();
+      const { data: scData } = await (supabase as any).from("sale_campaigns").select("*").eq("is_active", true).limit(1).maybeSingle();
       if (scData) {
         const sc = scData as SaleCampaign;
         const now = Date.now();
@@ -721,6 +723,109 @@ export default function LandingPage() {
                   style={{ opacity: activeUvp === i ? 1 : 0 }}
                 />
               ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════════════════════════════
+          TRADE-IN — Check kondisi unit, ajukan penawaran harga
+      ══════════════════════════════════════════════════════════════ */}
+      <section className="py-20 px-6" style={{ background: "hsl(0 0% 97%)" }}>
+        <div className="max-w-7xl mx-auto">
+          <div
+            className="relative rounded-3xl overflow-hidden p-6 sm:p-10"
+            style={{
+              background: "linear-gradient(135deg, #0a0a0a 0%, #141414 55%, #0d1a12 100%)",
+              border: "1px solid rgba(255,255,255,0.08)",
+            }}
+          >
+            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+              <div
+                className="absolute -top-24 -right-16 w-72 h-72 rounded-full opacity-[0.12]"
+                style={{ background: "radial-gradient(circle, hsl(142 71% 45%), transparent 70%)" }}
+              />
+              <div
+                className="absolute -bottom-24 left-1/4 w-64 h-64 rounded-full opacity-[0.08]"
+                style={{ background: "radial-gradient(circle, hsl(214 80% 60%), transparent 70%)" }}
+              />
+            </div>
+
+            <div className="relative grid lg:grid-cols-[1.4fr_1fr] gap-10 items-center">
+              <div>
+                <p className="text-xs uppercase tracking-[0.25em] text-white/50 mb-2">
+                  {t("Tukar Tukar", "Trade-In")}
+                </p>
+                <h2 className="text-3xl md:text-4xl font-bold leading-tight text-white">
+                  {t("Punya iPhone lama?", "Got an old iPhone?")}<br />
+                  <span className="text-white/60">
+                    {t("Cek kondisinya, dapat penawaran cepat.", "Check it, get a fast quote.")}
+                  </span>
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-white/65 max-w-xl">
+                  {t(
+                    "Jawab beberapa pertanyaan singkat tentang unit kamu. Tim kami cek kondisi fisiknya, lalu menghubungi kamu lewat WhatsApp untuk penawaran harga.",
+                    "Answer a few quick questions about your device. Our team checks the physical condition, then reaches out on WhatsApp with an offer.",
+                  )}
+                </p>
+
+                <div className="mt-7 grid sm:grid-cols-2 gap-3">
+                  {[
+                    {
+                      icon: ClipboardCheck,
+                      title: t("Cek mandiri", "Self check"),
+                      desc: t("Panduan cek layar, tombol, kamera, dan speaker.", "Guided check for screen, buttons, camera, and speaker."),
+                    },
+                    {
+                      icon: BadgeCheck,
+                      title: t("Penawaran transparan", "Transparent offer"),
+                      desc: t("Harga ditentukan dari kondisi unit, tanpa biaya tersembunyi.", "Price based on the device condition, no hidden fees."),
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.title}
+                      className="rounded-2xl p-4"
+                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+                    >
+                      <item.icon className="h-5 w-5 text-white/80 mb-2" />
+                      <p className="text-sm font-semibold text-white">{item.title}</p>
+                      <p className="text-xs mt-1 leading-relaxed text-white/55">{item.desc}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <Button size="lg" className="rounded-xl gap-2" onClick={() => navigate("/trade-in")}>
+                    {t("Mulai Cek Unit", "Start Device Check")}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="rounded-xl border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                    onClick={() => navigate("/katalog")}
+                  >
+                    {t("Lihat Katalog", "Browse Catalog")}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex justify-center">
+                <div
+                  className="w-full max-w-[280px] rounded-3xl p-5"
+                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+                >
+                  <p className="text-xs uppercase tracking-[0.2em] text-white/50 mb-3 text-center">
+                    {t("Contoh kondisi unit", "Sample device condition")}
+                  </p>
+                  <div className="mx-auto max-w-[150px]">
+                    <TradeInDevice group="k" value="ok" model="island" />
+                  </div>
+                  <p className="mt-3 text-center text-xs text-white/55">
+                    {t("Ilustrasi kondisi layar unit kamu", "Illustration of your device screen condition")}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1321,9 +1426,8 @@ export default function LandingPage() {
 const WARRANTY_SHORT_MAP: Record<string, string> = {
   resmi_bc: "Resmi BC",
   ibox: "Resmi iBox",
-  inter: "Inter",
-  whitelist: "Whitelist",
   digimap: "Digimap",
+  blibli: "Blibli",
 };
 
 function FeaturedVariantCard({

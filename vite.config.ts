@@ -9,6 +9,18 @@ export default defineConfig({
     port: 5173,
     allowedHosts: true,
     hmr: { overlay: false },
+    proxy: {
+      "/upload-api": {
+        target: "https://ivaloragadget.com",
+        changeOrigin: true,
+        secure: true,
+      },
+      "/uploads": {
+        target: "https://ivaloragadget.com",
+        changeOrigin: true,
+        secure: true,
+      },
+    },
   },
   plugins: [react(), tailwindcss()],
   resolve: {

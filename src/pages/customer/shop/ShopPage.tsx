@@ -64,9 +64,8 @@ interface GroupedProduct {
 const WARRANTY_SHORT: Record<string, string> = {
   resmi_bc: "Resmi BC",
   ibox: "Resmi iBox",
-  inter: "Inter",
-  whitelist: "Whitelist",
   digimap: "Digimap",
+  blibli: "Blibli",
 };
 
 const USD_RATE = 15500;
@@ -187,7 +186,7 @@ export default function ShopPage() {
     }
 
     // Fetch active sale campaign items
-    const { data: scData } = await db.from("sale_campaigns").select("id, campaign_name, start_time, end_time, is_active, gradient_start").eq("is_active", true).limit(1).single();
+    const { data: scData } = await db.from("sale_campaigns").select("id, campaign_name, start_time, end_time, is_active, gradient_start").eq("is_active", true).limit(1).maybeSingle();
     if (scData) {
       const sc = scData as SaleCampaignInfo;
       const now = Date.now();
@@ -269,7 +268,10 @@ export default function ShopPage() {
     const matchFlash = filterCategory === "flash_sale" ? g.hasFlashSale : true;
     const matchSale = filterCategory === "diskon_sale" ? g.hasSaleCampaignDiscount : true;
     const matchCat = filterCategory === "flash_sale" || filterCategory === "diskon_sale" || filterCategory === "all" || g.category === filterCategory;
-    const matchWar = filterWarranty === "all" || g.item.catalog_warranty_type === filterWarranty;
+    // catalog_warranty_type menyimpan kelompok ("RESMI BEACUKAI"/"RESMI INDONESIA"),
+    // sedangkan chip filter memakai tipe aslinya — jadi cocokkan ke master produk.
+    const matchWar = filterWarranty === "all" ||
+      masterProducts.some(m => m.series === g.series && m.warranty_type === filterWarranty);
     const minP = g.minPrice ?? 0;
     let matchPrice = true;
     if (filterPrice === "under5") matchPrice = minP < 5_000_000;
@@ -443,9 +445,8 @@ export default function ShopPage() {
                     { val: "all", label: "Semua" },
                     { val: "resmi_bc", label: "Resmi BC" },
                     { val: "ibox", label: "iBox" },
-                    { val: "inter", label: "Inter" },
-                    { val: "whitelist", label: "Whitelist" },
                     { val: "digimap", label: "Digimap" },
+                    { val: "blibli", label: "Blibli" },
                   ].map(w => (
                     <button
                       key={w.val}

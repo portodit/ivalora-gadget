@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<head><title>Clear Auth</title></head>
+<body>
+<script>
+const keys = Object.keys(localStorage).filter(k => k.startsWith('ivalora') || k.startsWith('sb-') || k.startsWith('supabase'));
+console.log('Will remove:', keys);
+keys.forEach(k => localStorage.removeItem(k));
+document.body.innerHTML = '<h2>Auth state cleared. Now open <a href="/admin/login">/admin/login</a> and log in again.</h2>';
+</script>
+</body>
+</html>

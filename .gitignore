@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Tooling caches
+.vite/
+.tsbuildinfo
+*.tsbuildinfo
+.eslintcache
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Output catatan dari skrip legacy (berisi isi server, tidak untuk di-commit)
+scripts/legacy/*.txt
+scripts/legacy/lesavi/*.txt
+scripts/local-db/logs/
+scripts/local-stack/logs/
+
+# Supabase local stack (generated)
+supabase/.temp/
+scripts/local-supabase/
+
+# SQL hasil generate seeder stok (di-generate ulang tiap jalan)
+scripts/local-stack/data/*.generated.sql
+
+# File Excel sumber seeder stok (binary, besar, ambil dari Downloads)
+scripts/local-stack/data/*.xlsx
+
+# Runtime / OS
+.DS_Store
+Thumbs.db
+*.lnk

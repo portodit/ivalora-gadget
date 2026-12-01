@@ -24,8 +24,10 @@ export type Database = {
           notes: string | null
           qty: number
           reference_id: string | null
+          stock_area: string
           supplier_id: string | null
           transaction_date: string
+          unit_price: number | null
         }
         Insert: {
           created_at?: string
@@ -36,8 +38,10 @@ export type Database = {
           notes?: string | null
           qty: number
           reference_id?: string | null
+          stock_area?: string
           supplier_id?: string | null
           transaction_date?: string
+          unit_price?: number | null
         }
         Update: {
           created_at?: string
@@ -48,8 +52,10 @@ export type Database = {
           notes?: string | null
           qty?: number
           reference_id?: string | null
+          stock_area?: string
           supplier_id?: string | null
           transaction_date?: string
+          unit_price?: number | null
         }
         Relationships: [
           {
@@ -276,70 +282,172 @@ export type Database = {
       }
       catalog_products: {
         Row: {
+          bonus_items: Json
+          branch_id: string | null
           catalog_series: string | null
           catalog_status: string
           catalog_warranty_type: string | null
           created_at: string
+          created_by: string | null
           description: string | null
+          discount_active: boolean
+          discount_end_at: string | null
+          discount_start_at: string | null
+          discount_type: string | null
+          discount_value: number | null
           display_name: string
+          flash_sale_discount_type: string | null
+          flash_sale_discount_value: number | null
           free_shipping: boolean
+          full_description: string | null
+          gallery_urls: Json
           highlight_product: boolean
           id: string
           is_flash_sale: boolean
           override_display_price: number | null
+          price_strategy: string
           product_id: string | null
           promo_badge: string | null
           promo_label: string | null
+          publish_to_marketplace: boolean
+          publish_to_pos: boolean
           publish_to_web: boolean
           rating_score: number | null
+          shipping_discount_type: string
+          shipping_discount_value: number | null
+          short_description: string | null
+          show_condition_breakdown: boolean
+          shopee_url: string | null
           slug: string | null
+          spec_brand: string | null
+          spec_built_in_battery: string | null
+          spec_cable_type: string | null
+          spec_case_type: string | null
+          spec_condition: string | null
+          spec_condition_detail: string | null
+          spec_custom_product: string | null
+          spec_phone_model: string | null
+          spec_postel_cert: string | null
+          spec_screen_protector_type: string | null
+          spec_shipped_from: string | null
           spec_warranty_duration: string | null
           thumbnail_url: string | null
+          tokopedia_url: string | null
           updated_at: string
+          updated_by: string | null
+          warranty_category: string | null
         }
         Insert: {
+          bonus_items?: Json
+          branch_id?: string | null
           catalog_series?: string | null
           catalog_status?: string
           catalog_warranty_type?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
+          discount_active?: boolean
+          discount_end_at?: string | null
+          discount_start_at?: string | null
+          discount_type?: string | null
+          discount_value?: number | null
           display_name: string
+          flash_sale_discount_type?: string | null
+          flash_sale_discount_value?: number | null
           free_shipping?: boolean
+          full_description?: string | null
+          gallery_urls?: Json
           highlight_product?: boolean
           id?: string
           is_flash_sale?: boolean
           override_display_price?: number | null
+          price_strategy?: string
           product_id?: string | null
           promo_badge?: string | null
           promo_label?: string | null
+          publish_to_marketplace?: boolean
+          publish_to_pos?: boolean
           publish_to_web?: boolean
           rating_score?: number | null
+          shipping_discount_type?: string
+          shipping_discount_value?: number | null
+          short_description?: string | null
+          show_condition_breakdown?: boolean
+          shopee_url?: string | null
           slug?: string | null
+          spec_brand?: string | null
+          spec_built_in_battery?: string | null
+          spec_cable_type?: string | null
+          spec_case_type?: string | null
+          spec_condition?: string | null
+          spec_condition_detail?: string | null
+          spec_custom_product?: string | null
+          spec_phone_model?: string | null
+          spec_postel_cert?: string | null
+          spec_screen_protector_type?: string | null
+          spec_shipped_from?: string | null
           spec_warranty_duration?: string | null
           thumbnail_url?: string | null
+          tokopedia_url?: string | null
           updated_at?: string
+          updated_by?: string | null
+          warranty_category?: string | null
         }
         Update: {
+          bonus_items?: Json
+          branch_id?: string | null
           catalog_series?: string | null
           catalog_status?: string
           catalog_warranty_type?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
+          discount_active?: boolean
+          discount_end_at?: string | null
+          discount_start_at?: string | null
+          discount_type?: string | null
+          discount_value?: number | null
           display_name?: string
+          flash_sale_discount_type?: string | null
+          flash_sale_discount_value?: number | null
           free_shipping?: boolean
+          full_description?: string | null
+          gallery_urls?: Json
           highlight_product?: boolean
           id?: string
           is_flash_sale?: boolean
           override_display_price?: number | null
+          price_strategy?: string
           product_id?: string | null
           promo_badge?: string | null
           promo_label?: string | null
+          publish_to_marketplace?: boolean
+          publish_to_pos?: boolean
           publish_to_web?: boolean
           rating_score?: number | null
+          shipping_discount_type?: string
+          shipping_discount_value?: number | null
+          short_description?: string | null
+          show_condition_breakdown?: boolean
+          shopee_url?: string | null
           slug?: string | null
+          spec_brand?: string | null
+          spec_built_in_battery?: string | null
+          spec_cable_type?: string | null
+          spec_case_type?: string | null
+          spec_condition?: string | null
+          spec_condition_detail?: string | null
+          spec_custom_product?: string | null
+          spec_phone_model?: string | null
+          spec_postel_cert?: string | null
+          spec_screen_protector_type?: string | null
+          spec_shipped_from?: string | null
           spec_warranty_duration?: string | null
           thumbnail_url?: string | null
+          tokopedia_url?: string | null
           updated_at?: string
+          updated_by?: string | null
+          warranty_category?: string | null
         }
         Relationships: [
           {
@@ -1302,6 +1410,63 @@ export type Database = {
         }
         Relationships: []
       }
+      service_sparepart_grades: {
+        Row: {
+          description: string | null
+          grade: string
+          sort_order: number
+        }
+        Insert: {
+          description?: string | null
+          grade: string
+          sort_order?: number
+        }
+        Update: {
+          description?: string | null
+          grade?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      service_spareparts: {
+        Row: {
+          created_at: string
+          grade: string
+          harga_jual: number | null
+          id: string
+          jenis: string
+          notes: string | null
+          series: string
+          stock_total: number
+          tgl_update_stok: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          grade: string
+          harga_jual?: number | null
+          id?: string
+          jenis: string
+          notes?: string | null
+          series: string
+          stock_total?: number
+          tgl_update_stok?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          grade?: string
+          harga_jual?: number | null
+          id?: string
+          jenis?: string
+          notes?: string | null
+          series?: string
+          stock_total?: number
+          tgl_update_stok?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       service_vendors: {
         Row: {
           address: string | null
@@ -1374,6 +1539,59 @@ export type Database = {
         }
         Relationships: []
       }
+      stock_unit_bc_checks: {
+        Row: {
+          checked_at: string
+          checked_by: string | null
+          created_at: string
+          evidence_url: string | null
+          id: string
+          imei: string
+          message: string | null
+          registered_at: string | null
+          source: string
+          status: string
+          stock_unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          checked_at?: string
+          checked_by?: string | null
+          created_at?: string
+          evidence_url?: string | null
+          id?: string
+          imei: string
+          message?: string | null
+          registered_at?: string | null
+          source?: string
+          status: string
+          stock_unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          checked_at?: string
+          checked_by?: string | null
+          created_at?: string
+          evidence_url?: string | null
+          id?: string
+          imei?: string
+          message?: string | null
+          registered_at?: string | null
+          source?: string
+          status?: string
+          stock_unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_unit_bc_checks_stock_unit_id_fkey"
+            columns: ["stock_unit_id"]
+            isOneToOne: true
+            referencedRelation: "stock_units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_unit_logs: {
         Row: {
           changed_at: string
@@ -1415,6 +1633,7 @@ export type Database = {
       stock_units: {
         Row: {
           batch_code: string | null
+          battery_health: number | null
           branch_id: string | null
           condition_status:
             | Database["public"]["Enums"]["condition_status"]
@@ -1429,6 +1648,7 @@ export type Database = {
           minus_severity: Database["public"]["Enums"]["minus_severity"] | null
           notes: string | null
           product_id: string
+          qc_checked_at: string | null
           qty_available: number | null
           received_at: string
           reserved_at: string | null
@@ -1445,6 +1665,7 @@ export type Database = {
         }
         Insert: {
           batch_code?: string | null
+          battery_health?: number | null
           branch_id?: string | null
           condition_status?:
             | Database["public"]["Enums"]["condition_status"]
@@ -1459,6 +1680,7 @@ export type Database = {
           minus_severity?: Database["public"]["Enums"]["minus_severity"] | null
           notes?: string | null
           product_id: string
+          qc_checked_at?: string | null
           qty_available?: number | null
           received_at?: string
           reserved_at?: string | null
@@ -1475,6 +1697,7 @@ export type Database = {
         }
         Update: {
           batch_code?: string | null
+          battery_health?: number | null
           branch_id?: string | null
           condition_status?:
             | Database["public"]["Enums"]["condition_status"]
@@ -1489,6 +1712,7 @@ export type Database = {
           minus_severity?: Database["public"]["Enums"]["minus_severity"] | null
           notes?: string | null
           product_id?: string
+          qc_checked_at?: string | null
           qty_available?: number | null
           received_at?: string
           reserved_at?: string | null
@@ -1530,6 +1754,50 @@ export type Database = {
             columns: ["supplier_id"]
             isOneToOne: false
             referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_unit_qc: {
+        Row: {
+          battery_health: number | null
+          checked_at: string
+          checked_by: string | null
+          created_at: string
+          finding_count: number
+          notes: string | null
+          results: Json
+          stock_unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          battery_health?: number | null
+          checked_at?: string
+          checked_by?: string | null
+          created_at?: string
+          finding_count?: number
+          notes?: string | null
+          results?: Json
+          stock_unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          battery_health?: number | null
+          checked_at?: string
+          checked_by?: string | null
+          created_at?: string
+          finding_count?: number
+          notes?: string | null
+          results?: Json
+          stock_unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_unit_qc_stock_unit_id_fkey"
+            columns: ["stock_unit_id"]
+            isOneToOne: true
+            referencedRelation: "stock_units"
             referencedColumns: ["id"]
           },
         ]
@@ -1718,6 +1986,78 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      trade_in_requests: {
+        Row: {
+          answers: Json
+          battery_health: number | null
+          created_at: string
+          customer_email: string | null
+          customer_name: string
+          customer_phone: string
+          finding_count: number
+          findings: Json
+          has_original_box: boolean | null
+          id: string
+          imei1: string | null
+          imei2: string | null
+          icloud_status: string | null
+          model: string
+          notes: string | null
+          product_type: string
+          purpose: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+          warranty_type: string | null
+        }
+        Insert: {
+          answers?: Json
+          battery_health?: number | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name: string
+          customer_phone: string
+          finding_count?: number
+          findings?: Json
+          has_original_box?: boolean | null
+          id?: string
+          imei1?: string | null
+          imei2?: string | null
+          icloud_status?: string | null
+          model: string
+          notes?: string | null
+          product_type?: string
+          purpose?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          warranty_type?: string | null
+        }
+        Update: {
+          answers?: Json
+          battery_health?: number | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name?: string
+          customer_phone?: string
+          finding_count?: number
+          findings?: Json
+          has_original_box?: boolean | null
+          id?: string
+          imei1?: string | null
+          imei2?: string | null
+          icloud_status?: string | null
+          model?: string
+          notes?: string | null
+          product_type?: string
+          purpose?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          warranty_type?: string | null
+        }
+        Relationships: []
       }
       user_branches: {
         Row: {
@@ -1915,24 +2255,30 @@ export type Database = {
       warranty_labels: {
         Row: {
           created_at: string
+          description: string | null
           id: string
           is_active: boolean
           key: string
           label: string
+          sort_order: number
         }
         Insert: {
           created_at?: string
+          description?: string | null
           id?: string
           is_active?: boolean
           key: string
           label: string
+          sort_order?: number
         }
         Update: {
           created_at?: string
+          description?: string | null
           id?: string
           is_active?: boolean
           key?: string
           label?: string
+          sort_order?: number
         }
         Relationships: []
       }
@@ -1944,11 +2290,76 @@ export type Database = {
           master_product_id: string | null
           name: string | null
           qty_remaining: number | null
+          qty_display: number | null
+          qty_gudang: number | null
+        }
+        Relationships: []
+      }
+      stock_unit_qc_summary: {
+        Row: {
+          battery_health: number | null
+          branch_id: string | null
+          checked_at: string | null
+          checked_by: string | null
+          condition_status: Database["public"]["Enums"]["condition_status"] | null
+          finding_count: number | null
+          id: string
+          imei: string | null
+          minus_description: string | null
+          minus_severity: Database["public"]["Enums"]["minus_severity"] | null
+          product_id: string
+          qc_checked_at: string | null
+          qc_notes: string | null
+          serial_number: string | null
+          stock_status: string
         }
         Relationships: []
       }
     }
     Functions: {
+      add_accessory_stock: {
+        Args: {
+          p_master_product_id: string
+          p_qty: number
+          p_unit_price?: number
+          p_supplier_id?: string
+          p_notes?: string
+          p_transaction_date?: string
+          p_created_by?: string
+        }
+        Returns: { qty_display: number; qty_gudang: number }[]
+      }
+      move_accessory_to_display: {
+        Args: {
+          p_master_product_id: string
+          p_qty: number
+          p_notes?: string
+          p_transaction_date?: string
+          p_created_by?: string
+        }
+        Returns: { qty_display: number; qty_gudang: number }[]
+      }
+      deduct_accessory_stock: {
+        Args: {
+          p_master_product_id: string
+          p_qty: number
+          p_movement_type: string
+          p_reference_id?: string
+          p_unit_price?: number
+          p_notes?: string
+          p_transaction_date?: string
+          p_created_by?: string
+        }
+        Returns: { qty_display: number; qty_gudang: number }[]
+      }
+      restore_accessory_stock: {
+        Args: {
+          p_reference_id: string
+          p_transaction_date?: string
+          p_created_by?: string
+        }
+        Returns: number
+      }
       get_active_flash_sale_info: { Args: never; Returns: Json[] }
       has_role: {
         Args: {
@@ -1979,10 +2390,8 @@ export type Database = {
       warranty_type:
         | "resmi_bc"
         | "ibox"
-        | "inter"
-        | "whitelist"
         | "digimap"
-        | "resmi"
+        | "blibli"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2129,14 +2538,7 @@ export const Constants = {
         "website",
         "offline_non_pos",
       ],
-      warranty_type: [
-        "resmi_bc",
-        "ibox",
-        "inter",
-        "whitelist",
-        "digimap",
-        "resmi",
-      ],
+      warranty_type: ["resmi_bc", "ibox", "digimap", "blibli"],
     },
   },
 } as const

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/shared/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency } from "@/lib/admin/produk/stock-units";
+import { deductStock, restoreStock } from "@/lib/admin/produk/accessory-stock";
 import { resolveUploadUrl } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/admin/AuthContext";
@@ -1222,30 +1223,27 @@ export default function TransaksiDetailPage() {
         }
       }
 
-      const { error } = await supabase
+      const { data: cancelledData, error } = await supabase
         .from("transactions" as never)
         .update({ status: "cancelled", cancellation_reason: finalReason || null } as never)
         .eq("id", id)
-        .in("status", ["pending"] as never);
+        .in("status", ["pending"] as never)
+        .select("id");
       if (error) throw error;
+      // 0 baris terpengaruh = transaksi sudah dibatalkan sebelumnya
+      const cancelledRows = cancelledData as unknown as { id: string }[] | null;
+      if (!cancelledRows || cancelledRows.length === 0) {
+        toast({ title: "Transaksi sudah dibatalkan", variant: "destructive" });
+        return;
+      }
       // Release stock by transaction ID (DB trigger handles this too, but run explicitly for immediacy)
       await supabase
         .from("stock_units" as never)
         .update({ stock_status: "available", sold_reference_id: null } as never)
         .eq("sold_reference_id", id as never)
         .eq("stock_status", "reserved" as never);
-      // Restore accessory stock for cancelled transaction
-      const accessoryItems = items.filter(i => !!(i as any).accessory_id);
-      for (const ai of accessoryItems) {
-        await (supabase as any).from("accessory_stock_ledger").insert({
-          master_product_id: (ai as any).accessory_id,
-          transaction_date: new Date().toISOString().split('T')[0],
-          qty: 1,
-          movement_type: 'adjustment',
-          reference_id: id,
-          notes: 'Stok dikembalikan karena transaksi dibatalkan',
-        });
-      }
+      // Restore accessory stock for cancelled transaction — balikin ke bucket asal (display/gudang)
+      await restoreStock({ referenceId: id });
       toast({ title: "Transaksi dibatalkan & stok dirilis" });
       setCancelReason("");
       setCancelReasonText("");
@@ -1366,16 +1364,13 @@ export default function TransaksiDetailPage() {
         if (finalBonusId) {
           const chosenBonus = adaptorBonuses.find(b => b.id === finalBonusId);
           if (chosenBonus?.master_product_id) {
-            const { error: ledgerErr } = await supabase.from("accessory_stock_ledger" as never).insert({
-              master_product_id: chosenBonus.master_product_id,
-              qty: -1,
-              movement_type: "bonus_sale",
-              reference_id: id,
+            await deductStock({
+              masterProductId: chosenBonus.master_product_id,
+              qty: 1,
+              movementType: "bonus_sale",
+              referenceId: id,
               notes: `Bonus klaim ulasan Google Maps — transaksi ${transaction?.transaction_code ?? id}`,
-              created_by: user?.id ?? null,
-              transaction_date: new Date().toISOString().slice(0, 10),
-            } as never);
-            if (ledgerErr) throw new Error(ledgerErr.message);
+            });
           }
         }
         toast({ title: "Klaim bonus berhasil!", description: "Bukti ulasan sudah tersimpan." });

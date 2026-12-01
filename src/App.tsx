@@ -21,6 +21,7 @@ import CustomerTransaksiDetailPage from "./pages/customer/transaksi/CustomerTran
 import CustomerProfilePage from "./pages/customer/account/CustomerProfilePage";
 import CustomerAddressPage from "./pages/customer/account/CustomerAddressPage";
 import CustomerUlasanPage from "./pages/customer/ulasan/UlasanPage";
+import TradeInPage from "./pages/customer/trade-in/TradeInPage";
 
 // Customer auth
 import CustomerLoginPage from "@/pages/auth/CustomerLoginPage";
@@ -48,6 +49,7 @@ import RiwayatTransaksiPage from "./pages/admin/transaksi/RiwayatTransaksiPage";
 import TransaksiDetailPage from "./pages/admin/transaksi/TransaksiDetailPage";
 import POSPage from "./pages/admin/transaksi/POSPage";
 import { VerifikasiUnitMasukPage } from "./pages/admin/transaksi/VerifikasiUnitMasukPage";
+import TradeInRequestsPage from "./pages/admin/transaksi/TradeInRequestsPage";
 import InvoicePage from "./pages/admin/transaksi/InvoicePage";
 import FakturListPage from "./pages/admin/penjualan/FakturListPage";
 import FakturDetailPage from "./pages/admin/penjualan/FakturDetailPage";
@@ -94,6 +96,8 @@ const App = () => (
             <Route path="/riwayat" element={<CustomerTransaksiPage />} />
             <Route path="/riwayat/:id" element={<CustomerTransaksiDetailPage />} />
             <Route path="/ulasan" element={<CustomerUlasanPage />} />
+            <Route path="/trade-in" element={<TradeInPage />} />
+            <Route path="/tukar-tukar" element={<Navigate to="/trade-in" replace />} />
 
             {/* ── Customer auth routes ───────────────────────────── */}
             <Route path="/login" element={<CustomerLoginPage />} />
@@ -118,6 +122,7 @@ const App = () => (
             <Route path="/admin/stok-produk" element={<ProtectedRoute><StockProductsPage /></ProtectedRoute>} />
             <Route path="/admin/stok-produk/tambah" element={<ProtectedRoute><TambahStokPage /></ProtectedRoute>} />
             <Route path="/admin/stok-produk/aksesoris/:id" element={<ProtectedRoute><AksesorisDetailPage /></ProtectedRoute>} />
+            <Route path="/admin/sparepart-servis" element={<Navigate to="/admin/stok-produk?tab=sparepart" replace />} />
             <Route path="/admin/stok-opname" element={<ProtectedRoute><StokOpnamePage /></ProtectedRoute>} />
             <Route path="/admin/manajemen-customer" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><ManajemenCustomerPage /></ProtectedRoute>} />
             <Route path="/admin/manajemen-admin" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><ManajemenAdminPage /></ProtectedRoute>} />
@@ -139,6 +144,7 @@ const App = () => (
             <Route path="/admin/cabang" element={<ProtectedRoute requireRole="super_admin"><ManajemenCabangPage /></ProtectedRoute>} />
             <Route path="/admin/pos" element={<ProtectedRoute><POSPage /></ProtectedRoute>} />
             <Route path="/admin/verifikasi-unit-masuk" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><VerifikasiUnitMasukPage /></ProtectedRoute>} />
+            <Route path="/admin/tukar-tukar" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><TradeInRequestsPage /></ProtectedRoute>} />
             <Route path="/admin/transaksi" element={<ProtectedRoute><RiwayatTransaksiPage /></ProtectedRoute>} />
             <Route path="/admin/transaksi/:id" element={<ProtectedRoute><TransaksiDetailPage /></ProtectedRoute>} />
             <Route path="/admin/transaksi/:id/invoice" element={<ProtectedRoute><InvoicePage /></ProtectedRoute>} />

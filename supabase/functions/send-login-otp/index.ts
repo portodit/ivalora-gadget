@@ -19,8 +19,15 @@ function generateOtp(): string {
 }
 
 async function sendEmailSmtp(to: string, otp: string): Promise<void> {
-  const smtpUser = Deno.env.get("SMTP_USER")!;
-  const smtpPass = Deno.env.get("SMTP_PASS")!;
+  const smtpUser = Deno.env.get("SMTP_USER");
+  const smtpPass = Deno.env.get("SMTP_PASS");
+
+  // Stack lokal tidak punya server SMTP. Kode OTP tetap disimpan di user
+  // metadata, lalu ditampilkan di halaman login (hanya mode dev).
+  if (!smtpUser || !smtpPass) {
+    console.log(`[local] SMTP tidak dikonfigurasi, email OTP dilewati untuk ${to}`);
+    return;
+  }
 
   const emailBody = [
     `From: "Ivalora Gadget" <${smtpUser}>`,
@@ -145,9 +152,16 @@ serve(async (req) => {
     const otp = generateOtp();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
-    // Store OTP in user metadata
+    // Store OTP in user metadata (merge, jangan replace — metadata lama seperti
+    // full_name harus tetap ada)
+    const { data: current, error: currentErr } = await supabase.auth.admin.getUserById(user_id);
+    if (currentErr) {
+      console.error("Failed to read user metadata:", currentErr);
+      throw new Error("Failed to generate OTP");
+    }
     const { error: updateErr } = await supabase.auth.admin.updateUserById(user_id, {
       user_metadata: {
+        ...(current.user?.user_metadata ?? {}),
         login_otp: otp,
         login_otp_expires: expiresAt,
       },

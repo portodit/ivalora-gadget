@@ -68,11 +68,12 @@ function getDefaultThumbnail(series: string): string {
   if (name.includes('charger') || name.includes('cable') || name.includes('adaptor') || name.includes('case')) return 'https://placehold.co/400x300/e5e7eb/6b7280?text=Accessory';
   return 'https://placehold.co/400x300/e5e7eb/6b7280?text=Product';
 }
-  function buildDisplayName(series: string, warrantyGroup: string, storages: number[]): string {
-    const sortedStorages = [...storages].sort((a, b) => a - b);
-    const storageText = sortedStorages.map(s => `${s}GB`).join("/");
-    return `${series} ${storageText} ${warrantyGroup} FULLSET`;
-  }
+
+function buildDisplayName(series: string, warrantyGroup: string, storages: number[]): string {
+  const sortedStorages = [...storages].sort((a, b) => a - b);
+  const storageText = sortedStorages.map(s => `${s}GB`).join("/");
+  return `${series} ${storageText} ${warrantyGroup} FULLSET`;
+}
 
   // 2. Group masters by series + warranty_group
   const groupMap: Record<string, {

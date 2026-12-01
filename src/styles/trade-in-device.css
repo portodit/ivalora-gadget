@@ -1,0 +1,519 @@
+/*
+ * Ilustrasi iPhone untuk halaman Trade-In.
+ *
+ * Logika tampilan mengikuti atribut data-* pada elemen <svg>:
+ *   data-k     kondisi kaca layar     data-f  fungsi layar (multi)
+ *   data-t     kondisi tombol fisik    data-p  port pengisian daya
+ *   data-i     item yang sedang dites data-v  nilai opsi yang disorot
+ *   data-m     bentuk layar (island/notch/home)   data-pro  seri Pro
+ *   data-focus area yang disorot (top/body/bot)
+ */
+
+.ti-ph {
+  --fm: hsl(0 0% 26%);
+  --ti-bt: hsl(var(--neutral-600));
+  --ti-port: hsl(var(--neutral-600));
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ti-ph[data-pro="1"] {
+  --fm: hsl(30 10% 54%);
+}
+
+.ti-fm {
+  fill: var(--fm);
+}
+
+.ti-bg {
+  transform-origin: 120px 250px;
+}
+
+.ti-ph .ti-fx,
+.ti-ph .ti-u {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.ti-ph .ti-fx,
+.ti-ph .ti-u,
+.ti-dimw {
+  transition: opacity 0.25s;
+}
+
+/* ── Layer yang muncul sesuai kondisi yang dipilih ─────────────────── */
+
+[data-k="sl"] .ti-sl,
+[data-k="sd"] .ti-sd,
+[data-k="cr"] .ti-cr,
+[data-f~="bi"] .ti-bi,
+[data-f~="dt"] .ti-dt,
+[data-f~="ws"] .ti-ws,
+[data-f~="ln"] .ti-ln,
+[data-f~="gs"] .ti-gs,
+[data-f~="off"] .ti-off,
+[data-i="cam"] .ti-u-cam,
+[data-i="flash"] .ti-u-fl,
+[data-i="faceid"] .ti-u-fid,
+[data-i="prox"] .ti-u-px,
+[data-g="t"][data-t="ok"] .ti-u-bt {
+  opacity: 1;
+}
+
+.ti-dimw {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-k="sl"] .ti-dimw,
+[data-k="sd"] .ti-dimw,
+[data-k="cr"] .ti-dimw,
+[data-f~="dt"] .ti-dimw,
+[data-f~="ws"] .ti-dimw,
+[data-f~="ln"] .ti-dimw,
+[data-f~="gs"] .ti-dimw {
+  opacity: 0.62;
+}
+
+/* Bentuk layar seri lama */
+.ti-is,
+.ti-nt,
+.ti-hm {
+  display: none;
+}
+
+[data-m="island"] .ti-is,
+[data-m="notch"] .ti-nt,
+[data-m="home"] .ti-hm {
+  display: inline;
+}
+
+/* ── Tombol fisik & port ───────────────────────────────────────────── */
+
+.ti-bt {
+  fill: var(--ti-bt);
+  transition: transform 0.25s, fill 0.25s;
+}
+
+[data-t="hard"] .ti-bt {
+  fill: hsl(var(--warning));
+}
+
+[data-t="bad"] .ti-bt {
+  fill: hsl(var(--error));
+}
+
+[data-t="hard"] .ti-bl {
+  transform: translateX(3px);
+}
+
+[data-t="hard"] .ti-br {
+  transform: translateX(-3px);
+}
+
+[data-t="bad"] .ti-bl {
+  transform: translateX(5px);
+}
+
+[data-t="bad"] .ti-br {
+  transform: translateX(-5px);
+}
+
+.ti-port {
+  fill: var(--ti-port);
+}
+
+[data-p="mid"] .ti-port {
+  fill: hsl(var(--warning));
+}
+
+[data-p="bad"] .ti-port {
+  fill: hsl(var(--error));
+}
+
+/* ── Sorotan area yang sedang dites ────────────────────────────────── */
+
+.ti-fr {
+  fill: none;
+  stroke: hsl(var(--hero-glow));
+  stroke-width: 2.5;
+  opacity: 0;
+}
+
+[data-focus="top"] .ti-ft,
+[data-focus="bot"] .ti-fb,
+[data-focus="body"] .ti-fo {
+  opacity: 1;
+  animation: ti-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ti-pulse {
+  50% {
+    stroke-opacity: 0.25;
+  }
+}
+
+/* ── Status komponen ───────────────────────────────────────────────── */
+
+.ti-vk,
+.ti-vb,
+.ti-vd,
+.ti-vx {
+  opacity: 0;
+}
+
+[data-v="ok"] .ti-vk,
+.ti-ph:not([data-v="ok"]) .ti-vb,
+[data-v="dim"] .ti-vd,
+[data-v="bad"] .ti-vx {
+  opacity: 1;
+}
+
+/* ── Animasi sensor ────────────────────────────────────────────────── */
+
+.ti-u-bt .ti-a {
+  animation: ti-seg 6s infinite both;
+}
+
+.ti-u-bt .ti-a2 {
+  animation-delay: 2s;
+}
+
+.ti-u-bt .ti-a3 {
+  animation-delay: 4s;
+}
+
+@keyframes ti-seg {
+  0% {
+    opacity: 0;
+  }
+  5%,
+  28% {
+    opacity: 1;
+  }
+  34%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.ti-lb {
+  animation: ti-lb 6s infinite;
+}
+
+.ti-lb2 {
+  animation-delay: -3s;
+}
+
+@keyframes ti-lb {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+[data-v="ok"] .ti-fs {
+  animation: ti-fs 3s infinite;
+}
+
+[data-v="blur"] .ti-fs {
+  animation: ti-fh 1.4s infinite;
+}
+
+.ti-fs {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ti-fs {
+  0% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  30%,
+  90% {
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ti-fh {
+  0%,
+  100% {
+    transform: scale(1.3) translate(-6px, 4px);
+  }
+  50% {
+    transform: scale(0.9) translate(6px, -4px);
+  }
+}
+
+[data-v="blur"] .ti-sc {
+  filter: url(#ti-bl);
+}
+
+[data-v="shake"] .ti-sc {
+  animation: ti-jit 0.25s infinite;
+}
+
+@keyframes ti-jit {
+  25% {
+    transform: translate(3px, -2px);
+  }
+  50% {
+    transform: translate(-3px, 2px);
+  }
+  75% {
+    transform: translate(2px, 3px);
+  }
+}
+
+.ti-fg {
+  opacity: 0;
+}
+
+[data-v="fungus"] .ti-fg {
+  opacity: 1;
+}
+
+.ti-cb {
+  opacity: 0;
+}
+
+[data-v="bad"] .ti-cb {
+  opacity: 1;
+}
+
+.ti-cn {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+[data-v="ok"] .ti-cn {
+  animation: ti-cn 3s infinite;
+}
+
+.ti-ph:not([data-v="ok"]) .ti-cn {
+  stroke: #f87171;
+}
+
+.ti-ph:not([data-v="ok"]) .ti-fc {
+  animation: ti-jit 0.3s infinite;
+}
+
+@keyframes ti-cn {
+  0%,
+  40% {
+    stroke: #fff;
+  }
+  55%,
+  100% {
+    stroke: #4ade80;
+  }
+}
+
+[data-v="ok"] .ti-scn {
+  animation: ti-scn 2s infinite;
+}
+
+.ti-scn {
+  opacity: 0;
+}
+
+@keyframes ti-scn {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(80px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+
+[data-v="ok"] .ti-dm {
+  animation: ti-dm 4s infinite;
+}
+
+.ti-dm {
+  opacity: 0;
+}
+
+@keyframes ti-dm {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  50%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.ti-tl {
+  fill: #3a3a3c;
+}
+
+[data-v="ok"] .ti-tl {
+  animation: ti-tl 4s infinite;
+}
+
+[data-v="dim"] .ti-tl {
+  fill: hsl(48 100% 60%);
+}
+
+@keyframes ti-tl {
+  0%,
+  15% {
+    fill: #3a3a3c;
+  }
+  30%,
+  85% {
+    fill: hsl(48 100% 60%);
+  }
+  100% {
+    fill: #3a3a3c;
+  }
+}
+
+.ti-hl {
+  opacity: 0;
+}
+
+[data-v="ok"] .ti-hl {
+  animation: ti-hl 4s infinite;
+}
+
+[data-v="dim"] .ti-hl {
+  opacity: 0.6;
+}
+
+@keyframes ti-hl {
+  0%,
+  15% {
+    opacity: 0;
+  }
+  30%,
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.ti-bb {
+  fill: #fff;
+  opacity: 0.25;
+}
+
+[data-v="ok"] .ti-bb {
+  animation: ti-lv 4s infinite;
+}
+
+[data-v="dim"] .ti-b1 {
+  opacity: 1;
+}
+
+@keyframes ti-lv {
+  0%,
+  15% {
+    opacity: 0.25;
+  }
+  25%,
+  80% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+.ti-u-tt {
+  display: none;
+}
+
+[data-i="tt"][data-v="ok"] .ti-u-tt {
+  display: inline;
+  animation: ti-tt 4s infinite;
+}
+
+@keyframes ti-tt {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+[data-i="gyro"][data-v="ok"] .ti-bg {
+  animation: ti-gy 3s ease-in-out infinite;
+}
+
+@keyframes ti-gy {
+  25% {
+    transform: rotate(-10deg);
+  }
+  75% {
+    transform: rotate(10deg);
+  }
+}
+
+[data-i="vib"]:not([data-v="bad"]) .ti-bg {
+  animation: ti-vb 0.3s infinite;
+}
+
+@keyframes ti-vb {
+  25% {
+    transform: translate(2px, 1px);
+  }
+  75% {
+    transform: translate(-2px, -1px);
+  }
+}
+
+/* ── Dark mode: panel dibuat lebih terang supaya frame & tombol terlihat ── */
+
+.dark .ti-ph:not([data-pro="1"]) {
+  --fm: hsl(0 0% 52%);
+  --ti-bt: hsl(0 0% 66%);
+  --ti-port: hsl(0 0% 66%);
+}
+
+.dark .ti-fm {
+  stroke: hsl(0 0% 100% / 0.25);
+  stroke-width: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ti-ph *,
+  .ti-ph {
+    animation: none !important;
+    transition: none !important;
+  }
+}

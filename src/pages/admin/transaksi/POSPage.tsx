@@ -31,6 +31,7 @@ import { useProvinces, useRegencies, useDistricts, useVillages } from "@/hooks/a
 import { POSCategoryCards } from "@/components/admin/transaksi/POSCategoryCards";
 import { AutocompleteDropdown } from "@/components/admin/transaksi/AutocompleteDropdown";
 import { FIXED_RESMI_CATEGORIES, CATEGORY_LABELS as CANONICAL_CATEGORY_LABELS } from "@/lib/admin/produk/master-products";
+import { deductStock, assertAccessoryStockAvailable } from "@/lib/admin/produk/accessory-stock";
 const CANONICAL_CATEGORIES = Object.keys(CANONICAL_CATEGORY_LABELS) as string[];
 
 import { type TransactionType } from "@/types/trade-in";
@@ -69,6 +70,8 @@ interface AccessoryProduct {
   name: string;
   selling_price: number; // base_price
   qty_remaining: number;
+  qty_display: number;
+  qty_gudang: number;
 }
 
 interface CartItem {
@@ -127,7 +130,7 @@ interface ShippingOption {
 }
 
 type CustomerType = "guest" | "registered";
-type WarrantyFilter = "all" | "ibox" | "resmi_bc" | "inter" | "whitelist" | "digimap";
+type WarrantyFilter = "all" | "ibox" | "resmi_bc" | "digimap" | "blibli";
 type ConditionFilter = "all" | "no_minus" | "minus_minor" | "minus_mayor";
 type PaymentMode = "manual" | "online";
 
@@ -135,9 +138,8 @@ const WARRANTY_LABELS: Record<string, string> = {
   all: "Semua Tipe",
   resmi_bc: "Resmi BC",
   ibox: "Resmi iBox",
-  inter: "Inter",
-  whitelist: "Whitelist",
   digimap: "Digimap",
+  blibli: "Blibli",
 };
 
 const CONDITION_LABELS: Record<ConditionFilter, string> = {
@@ -565,7 +567,7 @@ function AccessoryCard({ acc, onAdd, inCart, compact, thumbnailUrl, disableClick
           <p className="text-[11px] font-semibold text-foreground leading-tight line-clamp-3">{acc.name}</p>
           <div className="flex flex-col gap-0.5">
             <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-violet-500/10 text-violet-700 border border-violet-500/20 leading-none self-start">Aksesoris</span>
-            <span className="text-[9px] text-muted-foreground leading-none self-start">Stok: {acc.qty_remaining}</span>
+            <span className="text-[9px] text-muted-foreground leading-none self-start">Display: {acc.qty_display} · Gudang: {acc.qty_gudang}</span>
           </div>
           <p className="text-xs font-bold text-foreground tabular-nums mt-auto self-end">{formatCurrency(acc.selling_price)}</p>
         </div>
@@ -1483,7 +1485,7 @@ export default function POSPage() {
   // ── Fetch accessories ─────────────────────────────────────────────────────
   const fetchAccessories = useCallback(async () => {
     const [summaryRes, priceRes] = await Promise.all([
-      (supabase as any).from("accessory_stock_summary").select("master_product_id, name, qty_remaining").gt("qty_remaining", 0),
+      (supabase as any).from("accessory_stock_summary").select("master_product_id, name, qty_remaining, qty_display, qty_gudang").gt("qty_remaining", 0),
       (supabase as any).from("master_products").select("id, base_price").eq("category", "accessory").eq("is_active", true).is("deleted_at", null),
     ]);
     const priceMap = new Map((priceRes.data ?? []).map((p: any) => [p.id, p.base_price ?? 0]));
@@ -1492,6 +1494,8 @@ export default function POSPage() {
       name: d.name,
       selling_price: priceMap.get(d.master_product_id) ?? 0,
       qty_remaining: d.qty_remaining,
+      qty_display: d.qty_display ?? 0,
+      qty_gudang: d.qty_gudang ?? 0,
     })));
   }, []);
 
@@ -2429,6 +2433,20 @@ export default function POSPage() {
       return;
     }
 
+    // ── Guard: stok aksesoris (display + gudang) harus cukup ──
+    try {
+      await assertAccessoryStockAvailable(
+        cart.filter(c => c.kind === "accessory").map(c => ({ id: c.accessory!.id, qty: 1 }))
+      );
+    } catch (err) {
+      sonnerToast.error("Stok aksesoris tidak cukup", {
+        description: err instanceof Error ? err.message : "Periksa stok display & gudang.",
+        duration: 6000,
+      });
+      setProcessingTx(false);
+      return;
+    }
+
     const code = `TRX-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Date.now().toString().slice(-4)}`;
 
     // ── Split payment flow ─────────────────────────────────────────────────
@@ -2524,13 +2542,13 @@ export default function POSPage() {
               selling_price: item.final_price,
             });
             if (tiErr) throw tiErr;
-            await (supabase as any).from("accessory_stock_ledger").insert({
-              master_product_id: item.accessory!.id,
-              transaction_date: new Date().toISOString().split('T')[0],
-              qty: -1,
-              movement_type: 'direct_sale',
-              reference_id: txData.id,
-              unit_price: item.final_price,
+            await deductStock({
+              masterProductId: item.accessory!.id,
+              qty: 1,
+              movementType: "direct_sale",
+              referenceId: txData.id,
+              unitPrice: item.final_price,
+              notes: "Penjualan POS",
             });
           }
         }
@@ -2575,7 +2593,9 @@ export default function POSPage() {
             dokuPayload.customerCity = plRegencyName || undefined;
             dokuPayload.customerState = plProvinceName || undefined;
             dokuPayload.customerPostcode = guestPostcode || undefined;
+            console.log("[POS-SPLIT] PayLater address:", { customerAddress: guestAddress, customerCity: plRegencyName, customerState: plProvinceName, customerPostcode: guestPostcode });
           }
+          console.log("[POS-SPLIT] DOKU payload:", JSON.stringify(dokuPayload));
           fetch(
             `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/doku-create-checkout`,
             { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${_sessToken}` }, body: JSON.stringify(dokuPayload) }
@@ -2678,13 +2698,13 @@ export default function POSPage() {
               selling_price: item.final_price,
             });
             if (tiErr) throw tiErr;
-            await (supabase as any).from("accessory_stock_ledger").insert({
-              master_product_id: item.accessory!.id,
-              transaction_date: new Date().toISOString().split('T')[0],
-              qty: -1,
-              movement_type: 'direct_sale',
-              reference_id: txData.id,
-              unit_price: item.final_price,
+            await deductStock({
+              masterProductId: item.accessory!.id,
+              qty: 1,
+              movementType: "direct_sale",
+              referenceId: txData.id,
+              unitPrice: item.final_price,
+              notes: "Penjualan POS",
             });
           }
         }
@@ -2729,6 +2749,8 @@ export default function POSPage() {
 
         const _accessToken = session?.access_token;
         const _txId = txData.id;
+        console.log("[POS] DOKU payload:", JSON.stringify(dokuPayload));
+        console.log("[POS] PayLater check - isPayLater:", isPayLater, "guestAddress:", guestAddress, "plRegencyName:", plRegencyName, "plProvinceName:", plProvinceName);
         fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/doku-create-checkout`,
           {
@@ -2824,13 +2846,13 @@ export default function POSPage() {
             selling_price: item.final_price,
           });
           if (tiErr) throw tiErr;
-          await (supabase as any).from("accessory_stock_ledger").insert({
-            master_product_id: item.accessory!.id,
-            transaction_date: new Date().toISOString().split('T')[0],
-            qty: -1,
-            movement_type: 'direct_sale',
-            reference_id: txData.id,
-            unit_price: item.final_price,
+          await deductStock({
+            masterProductId: item.accessory!.id,
+            qty: 1,
+            movementType: "direct_sale",
+            referenceId: txData.id,
+            unitPrice: item.final_price,
+            notes: "Penjualan POS",
           });
         }
       }
@@ -2879,6 +2901,21 @@ export default function POSPage() {
   async function createTukarTambahTransaction() {
     if (!selectedBranch?.id || !user?.id) return;
     setProcessingTx(true);
+
+    // ── Guard: stok aksesoris (display + gudang) harus cukup ──
+    try {
+      await assertAccessoryStockAvailable(
+        cart.filter(c => c.kind === "accessory").map(c => ({ id: c.accessory!.id, qty: 1 }))
+      );
+    } catch (err) {
+      sonnerToast.error("Stok aksesoris tidak cukup", {
+        description: err instanceof Error ? err.message : "Periksa stok display & gudang.",
+        duration: 6000,
+      });
+      setProcessingTx(false);
+      return;
+    }
+
     const code = `TRX-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Date.now().toString().slice(-4)}`;
     try {
       // Insert incoming trade-in unit
@@ -2927,7 +2964,14 @@ export default function POSPage() {
             await supabase.from("stock_units").update({ stock_status: "reserved", sold_reference_id: txId }).eq("id", item.unit!.id);
           } else {
             await (supabase as any).from("transaction_items").insert({ transaction_id: txId, accessory_id: item.accessory!.id, product_label: item.label, selling_price: item.final_price });
-            await (supabase as any).from("accessory_stock_ledger").insert({ master_product_id: item.accessory!.id, transaction_date: new Date().toISOString().split("T")[0], qty: -1, movement_type: "direct_sale", reference_id: txId, unit_price: item.final_price });
+            await deductStock({
+              masterProductId: item.accessory!.id,
+              qty: 1,
+              movementType: "direct_sale",
+              referenceId: txId,
+              unitPrice: item.final_price,
+              notes: "Penjualan trade-in",
+            });
           }
         }
 
@@ -3090,9 +3134,8 @@ export default function POSPage() {
     { value: "all", label: "Semua Tipe" },
     { value: "ibox", label: "Resmi iBox" },
     { value: "resmi_bc", label: "Resmi BC" },
-    { value: "inter", label: "Inter" },
-    { value: "whitelist", label: "Whitelist" },
     { value: "digimap", label: "Digimap" },
+    { value: "blibli", label: "Blibli" },
   ];
 
   const conditionOptions: { value: ConditionFilter; label: string }[] = [

@@ -279,10 +279,17 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const {
       transactionCode, transactionId, total, customerName,
-      customerEmail, customerPhone, items = [], paymentMethodTypes,
+      customerEmail, customerPhone, customerId, items = [], paymentMethodTypes,
       customerAddress, customerCity, customerState, customerPostcode,
       isPayLater,
     } = body;
+
+    console.log(`[DOKU] Request body:`, JSON.stringify({
+      transactionCode, transactionId, total, customerName,
+      customerEmail, customerPhone, customerId, isPayLater,
+      customerAddress, customerCity, customerState, customerPostcode,
+      paymentMethodTypes,
+    }).slice(0, 500));
 
     if (!transactionCode || !total || !customerName) {
       return new Response(JSON.stringify({ success: false, error: "Missing required fields" }), {
@@ -308,6 +315,13 @@ Deno.serve(async (req) => {
           auto_redirect: true,
           line_items: (() => {
             const isPL = isPayLater || (pmTypes?.some((t: string) => t.startsWith("PEER_TO_PEER_")) ?? false);
+            // Helper: generate SKU yang valid untuk PayLater (alfanumerik, tanpa spasi)
+            const makeSku = (label: string) => label
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, "-")
+              .replace(/-+/g, "-")
+              .replace(/^-|-$/g, "")
+              .substring(0, 30) || "item";
             const mappedItems = (items as { label: string; price: number; sku?: string; category?: string }[]).map((i, idx) => ({
               id: String(idx + 1),
               name: String(i.label ?? "Item")
@@ -315,25 +329,18 @@ Deno.serve(async (req) => {
                 .replace(/\s+/g, " ").trim().substring(0, 255),
               quantity: 1,
               price: Math.round(i.price),
-              sku: i.sku || String(idx + 1),
-              category: i.category || (isPL ? "Gadget" : "General"),
+              sku: isPL ? makeSku(i.label ?? "Item") : i.sku || String(idx + 1),
+              category: isPL ? "electronics-and-telecom" : (i.category || "General"),
             }));
 
             const itemsTotal = mappedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
             const targetTotal = Math.round(total);
             const diff = targetTotal - itemsTotal;
 
-            if (diff !== 0) {
-              // Jika ada selisih (misal item produk + admin fee VA), collapse ke single item
-              // agar DOKU tidak gagal validasi sum(line_items) vs order.amount
-              return [{
-                id: "1",
-                name: "Total Pembayaran Transaksi",
-                quantity: 1,
-                price: targetTotal,
-                sku: "TOTAL",
-                category: isPL ? "Gadget" : "General",
-              }];
+            if (diff !== 0 && isPL) {
+              // Jika ada selisih untuk PayLater, kita perlu breakdown agar sesuai
+              // Return mappedItems tanpa collapse - DOKU akan tolak jika tidak cocok
+              console.warn(`[Checkout-PL] Amount mismatch: total=${targetTotal}, items=${itemsTotal}, diff=${diff}`);
             }
             return mappedItems;
           })(),
@@ -343,8 +350,8 @@ Deno.serve(async (req) => {
           ...(pmTypes?.length ? { payment_method_types: pmTypes } : {}),
         },
         customer: {
-          id: customerPhone || customerEmail || transactionCode,
-          name: customerName || "Customer",
+          id: customerId || customerPhone || customerEmail || transactionCode,
+          name: (customerName || "Customer").replace(/[^a-zA-Z\s]/g, "").trim().split(/\s+/)[0] || "Customer",
           ...(customerEmail ? { email: customerEmail } : {}),
           ...(customerPhone ? { phone: String(customerPhone || "").replace(/^0/, "62") } : {}),
           ...(isPayLater ? {

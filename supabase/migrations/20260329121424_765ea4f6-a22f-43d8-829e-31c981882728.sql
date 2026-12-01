@@ -4,16 +4,120 @@
 -- =============================================
 
 -- ── ENUMS ────────────────────────────────────────
-CREATE TYPE public.app_role AS ENUM ('super_admin', 'admin_branch', 'employee', 'web_admin');
-CREATE TYPE public.account_status AS ENUM ('pending', 'active', 'suspended', 'rejected');
-CREATE TYPE public.product_category AS ENUM ('iphone', 'ipad', 'accessory', 'macbook', 'watch', 'airpods');
-CREATE TYPE public.condition_status AS ENUM ('no_minus', 'minus');
-CREATE TYPE public.minus_severity AS ENUM ('minor', 'mayor');
-CREATE TYPE public.sold_channel AS ENUM ('pos', 'ecommerce_tokopedia', 'ecommerce_shopee', 'website');
-CREATE TYPE public.catalog_status AS ENUM ('draft', 'published', 'unpublished');
-CREATE TYPE public.price_strategy AS ENUM ('min_price', 'avg_price', 'fixed');
-CREATE TYPE public.session_type AS ENUM ('opening', 'closing', 'adhoc');
-CREATE TYPE public.session_status AS ENUM ('draft', 'completed', 'approved', 'locked');
+-- ── ENUMS ────────────────────────────────────────
+DO $$
+BEGIN
+  CREATE TYPE public.app_role AS ENUM ('super_admin', 'admin_branch', 'employee', 'web_admin');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.account_status AS ENUM ('pending', 'active', 'suspended', 'rejected');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.product_category AS ENUM ('iphone', 'ipad', 'accessory', 'macbook', 'watch', 'airpods');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.condition_status AS ENUM ('no_minus', 'minus');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.minus_severity AS ENUM ('minor', 'mayor');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.sold_channel AS ENUM ('pos', 'ecommerce_tokopedia', 'ecommerce_shopee', 'website');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.catalog_status AS ENUM ('draft', 'published', 'unpublished');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.price_strategy AS ENUM ('min_price', 'avg_price', 'fixed');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.session_type AS ENUM ('opening', 'closing', 'adhoc');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.session_status AS ENUM ('draft', 'completed', 'approved', 'locked');
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.account_status AS ENUM ('pending', 'active', 'suspended', 'rejected');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.product_category AS ENUM ('iphone', 'ipad', 'accessory', 'macbook', 'watch', 'airpods');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.condition_status AS ENUM ('no_minus', 'minus');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.minus_severity AS ENUM ('minor', 'mayor');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.sold_channel AS ENUM ('pos', 'ecommerce_tokopedia', 'ecommerce_shopee', 'website');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.catalog_status AS ENUM ('draft', 'published', 'unpublished');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.price_strategy AS ENUM ('min_price', 'avg_price', 'fixed');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.session_type AS ENUM ('opening', 'closing', 'adhoc');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE public.session_status AS ENUM ('draft', 'completed', 'approved', 'locked');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
 
 -- ── 1. BRANCHES ──────────────────────────────────
 CREATE TABLE public.branches (

@@ -1,0 +1,17 @@
+[create_tables]
+OUT: CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+ERR: NOTICE:  relation "account_managers" already exists, skipping
+NOTICE:  relation "app_settings" already exists, skipping
+NOTICE:  relation "sales_funnel" already exists, skipping
+NOTICE:  relation "sales_activity" already exists, skipping
+
+[insert_admin]
+OUT: DELETE 1
+ERR: ERROR:  null value in column "slug" of relation "account_managers" violates not-null constraint
+DETAIL:  Failing row contains (1107, 160203, Admin Lesavi, null, admin@lesavi.com, b2.XRd14D9BOk5m2GjLDba, super_admin, LESA, DPS, null, SURAMADU, null, t, f, null, null, null, null, null, 2026-05-18 09:26:18.382723+00).
+

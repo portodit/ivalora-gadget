@@ -1,1 +1,19 @@
 project_id = "mreqldvlkkedcgyxcaon"
+
+# Port default Supabase (54321-54324) ada di rentang yang di-reserve Windows
+# (netsh interface ipv4 show excludedportrange: 54237-54636) sehingga Docker
+# tidak bisa bind ke host. Dipindah ke 54921-54924.
+[api]
+port = 54921
+
+[db]
+port = 54922
+
+[studio]
+port = 54923
+
+[inbucket]
+port = 54924
+
+[analytics]
+port = 54927

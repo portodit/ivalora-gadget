@@ -1,6 +1,7 @@
 import React from "react";
 import { QRCodeSVG } from "qrcode.react";
 import ReactMarkdown from "react-markdown";
+import DOMPurify from "dompurify";
 import logoFullSrc from "@/assets/logo-horizontal.png";
 import logoIconSrc from "@/assets/logo-icon.svg";
 import { formatCurrency } from "@/lib/admin/produk/stock-units";
@@ -148,9 +149,13 @@ function renderTerms(terms: any, fontSize: number = 11, invoiceDate?: string) {
   if (typeof finalTerms === "string" && finalTerms.trim().length > 0) {
     const isHtml = /<[a-z][\s\S]*>/i.test(finalTerms);
     if (isHtml) {
+      const sanitized = DOMPurify.sanitize(finalTerms, {
+        ALLOWED_TAGS: ["h2", "h3", "p", "ul", "ol", "li", "strong", "em", "br", "hr", "blockquote", "a"],
+        ALLOWED_ATTR: ["href", "target"],
+      });
       return (
         <div
-          dangerouslySetInnerHTML={{ __html: finalTerms }}
+          dangerouslySetInnerHTML={{ __html: sanitized }}
           style={{ fontSize: `${fontSize}px`, color: "#374151", lineHeight: "1.7" }}
           className="invoice-terms-content"
         />
