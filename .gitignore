@@ -12,12 +12,16 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+.env.deploy.local
+.vps_deploy_key
 
 # Tooling caches
 .vite/
 .tsbuildinfo
 *.tsbuildinfo
 .eslintcache
+__pycache__/
+*.pyc
 
 # Logs
 logs/
