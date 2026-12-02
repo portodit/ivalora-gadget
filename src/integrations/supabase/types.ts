@@ -84,36 +84,84 @@ export type Database = {
       activity_logs: {
         Row: {
           action: string
+          actor_email: string | null
+          actor_id: string | null
+          actor_role: string | null
+          branch_id: string | null
           created_at: string
           details: Json | null
           entity_id: string | null
           entity_type: string | null
           id: string
           ip_address: string | null
+          metadata: Json | null
+          target_email: string | null
+          target_id: string | null
           user_email: string | null
           user_id: string | null
         }
         Insert: {
           action: string
+          actor_email?: string | null
+          actor_id?: string | null
+          actor_role?: string | null
+          branch_id?: string | null
           created_at?: string
           details?: Json | null
           entity_id?: string | null
           entity_type?: string | null
           id?: string
           ip_address?: string | null
+          metadata?: Json | null
+          target_email?: string | null
+          target_id?: string | null
           user_email?: string | null
           user_id?: string | null
         }
         Update: {
           action?: string
+          actor_email?: string | null
+          actor_id?: string | null
+          actor_role?: string | null
+          branch_id?: string | null
           created_at?: string
           details?: Json | null
           entity_id?: string | null
           entity_type?: string | null
           id?: string
           ip_address?: string | null
+          metadata?: Json | null
+          target_email?: string | null
+          target_id?: string | null
           user_email?: string | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      avatars: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          label: string | null
+          sort_order: number
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label?: string | null
+          sort_order?: number
+          url: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label?: string | null
+          sort_order?: number
+          url?: string
         }
         Relationships: []
       }
@@ -229,6 +277,7 @@ export type Database = {
           code: string | null
           created_at: string
           district: string | null
+          email: string | null
           full_address: string | null
           google_maps_url: string | null
           id: string
@@ -247,6 +296,7 @@ export type Database = {
           code?: string | null
           created_at?: string
           district?: string | null
+          email?: string | null
           full_address?: string | null
           google_maps_url?: string | null
           id?: string
@@ -265,6 +315,7 @@ export type Database = {
           code?: string | null
           created_at?: string
           district?: string | null
+          email?: string | null
           full_address?: string | null
           google_maps_url?: string | null
           id?: string
@@ -277,6 +328,39 @@ export type Database = {
           province?: string | null
           updated_at?: string
           village?: string | null
+        }
+        Relationships: []
+      }
+      catalog_distribution_photos: {
+        Row: {
+          catalog_product_id: string | null
+          color: string | null
+          created_at: string | null
+          distribution: string
+          id: string
+          photo_type: string
+          photo_url: string
+          sort_order: number | null
+        }
+        Insert: {
+          catalog_product_id?: string | null
+          color?: string | null
+          created_at?: string | null
+          distribution: string
+          id?: string
+          photo_type?: string
+          photo_url: string
+          sort_order?: number | null
+        }
+        Update: {
+          catalog_product_id?: string | null
+          color?: string | null
+          created_at?: string | null
+          distribution?: string
+          id?: string
+          photo_type?: string
+          photo_url?: string
+          sort_order?: number | null
         }
         Relationships: []
       }
@@ -498,70 +582,102 @@ export type Database = {
           city: string | null
           created_at: string
           district: string | null
+          district_code: string | null
+          district_name: string | null
           full_address: string
+          full_name: string | null
           id: string
           is_default: boolean
           label: string | null
           phone: string
           postal_code: string | null
           province: string | null
+          province_code: string | null
+          province_name: string | null
           recipient_name: string
+          regency_code: string | null
+          regency_name: string | null
           updated_at: string
           user_id: string
           village: string | null
+          village_code: string | null
+          village_name: string | null
         }
         Insert: {
           city?: string | null
           created_at?: string
           district?: string | null
+          district_code?: string | null
+          district_name?: string | null
           full_address: string
+          full_name?: string | null
           id?: string
           is_default?: boolean
           label?: string | null
           phone: string
           postal_code?: string | null
           province?: string | null
+          province_code?: string | null
+          province_name?: string | null
           recipient_name: string
+          regency_code?: string | null
+          regency_name?: string | null
           updated_at?: string
           user_id: string
           village?: string | null
+          village_code?: string | null
+          village_name?: string | null
         }
         Update: {
           city?: string | null
           created_at?: string
           district?: string | null
+          district_code?: string | null
+          district_name?: string | null
           full_address?: string
+          full_name?: string | null
           id?: string
           is_default?: boolean
           label?: string | null
           phone?: string
           postal_code?: string | null
           province?: string | null
+          province_code?: string | null
+          province_name?: string | null
           recipient_name?: string
+          regency_code?: string | null
+          regency_name?: string | null
           updated_at?: string
           user_id?: string
           village?: string | null
+          village_code?: string | null
+          village_name?: string | null
         }
         Relationships: []
       }
       discount_codes: {
         Row: {
           applies_to_all: boolean
+          buy_quantity: number | null
           code: string
           cover_packing_kayu: boolean
           created_at: string
+          created_by: string | null
           description: string | null
           discount_amount: number | null
           discount_percent: number | null
           discount_type: string
           discount_value: number
+          get_quantity: number | null
           id: string
           is_active: boolean
+          is_stackable: boolean | null
           max_discount: number | null
           max_discount_cap: number | null
           max_uses: number | null
           min_purchase: number | null
           min_purchase_amount: number | null
+          name: string | null
           shipping_subsidy_amount: number | null
           shipping_subsidy_unlimited: boolean
           updated_at: string
@@ -573,21 +689,26 @@ export type Database = {
         }
         Insert: {
           applies_to_all?: boolean
+          buy_quantity?: number | null
           code: string
           cover_packing_kayu?: boolean
           created_at?: string
+          created_by?: string | null
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
           discount_type?: string
           discount_value?: number
+          get_quantity?: number | null
           id?: string
           is_active?: boolean
+          is_stackable?: boolean | null
           max_discount?: number | null
           max_discount_cap?: number | null
           max_uses?: number | null
           min_purchase?: number | null
           min_purchase_amount?: number | null
+          name?: string | null
           shipping_subsidy_amount?: number | null
           shipping_subsidy_unlimited?: boolean
           updated_at?: string
@@ -599,21 +720,26 @@ export type Database = {
         }
         Update: {
           applies_to_all?: boolean
+          buy_quantity?: number | null
           code?: string
           cover_packing_kayu?: boolean
           created_at?: string
+          created_by?: string | null
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
           discount_type?: string
           discount_value?: number
+          get_quantity?: number | null
           id?: string
           is_active?: boolean
+          is_stackable?: boolean | null
           max_discount?: number | null
           max_discount_cap?: number | null
           max_uses?: number | null
           min_purchase?: number | null
           min_purchase_amount?: number | null
+          name?: string | null
           shipping_subsidy_amount?: number | null
           shipping_subsidy_unlimited?: boolean
           updated_at?: string
@@ -625,12 +751,78 @@ export type Database = {
         }
         Relationships: []
       }
+      doku_payment_channels: {
+        Row: {
+          channel_key: string
+          created_at: string
+          display_name: string
+          doku_method: string | null
+          fee_label: string | null
+          full_name: string | null
+          id: string
+          is_enabled: boolean
+          logo_url: string | null
+          max_amount: number | null
+          min_amount: number | null
+          notes: string | null
+          partner_service_id: string | null
+          section: string | null
+          snap_supported: boolean
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          channel_key: string
+          created_at?: string
+          display_name: string
+          doku_method?: string | null
+          fee_label?: string | null
+          full_name?: string | null
+          id?: string
+          is_enabled?: boolean
+          logo_url?: string | null
+          max_amount?: number | null
+          min_amount?: number | null
+          notes?: string | null
+          partner_service_id?: string | null
+          section?: string | null
+          snap_supported?: boolean
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          channel_key?: string
+          created_at?: string
+          display_name?: string
+          doku_method?: string | null
+          fee_label?: string | null
+          full_name?: string | null
+          id?: string
+          is_enabled?: boolean
+          logo_url?: string | null
+          max_amount?: number | null
+          min_amount?: number | null
+          notes?: string | null
+          partner_service_id?: string | null
+          section?: string | null
+          snap_supported?: boolean
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       flash_sale_settings: {
         Row: {
           created_at: string
+          default_discount_type: string | null
+          default_discount_value: number | null
+          default_shipping_type: string | null
+          default_shipping_value: number | null
           duration_hours: number
           end_time: string | null
           event_name: string | null
+          gradient_end: string | null
+          gradient_start: string | null
           id: string
           is_active: boolean
           start_time: string | null
@@ -638,9 +830,15 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          default_discount_type?: string | null
+          default_discount_value?: number | null
+          default_shipping_type?: string | null
+          default_shipping_value?: number | null
           duration_hours?: number
           end_time?: string | null
           event_name?: string | null
+          gradient_end?: string | null
+          gradient_start?: string | null
           id?: string
           is_active?: boolean
           start_time?: string | null
@@ -648,9 +846,15 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_discount_type?: string | null
+          default_discount_value?: number | null
+          default_shipping_type?: string | null
+          default_shipping_value?: number | null
           duration_hours?: number
           end_time?: string | null
           event_name?: string | null
+          gradient_end?: string | null
+          gradient_start?: string | null
           id?: string
           is_active?: boolean
           start_time?: string | null
@@ -660,40 +864,127 @@ export type Database = {
       }
       invoice_settings: {
         Row: {
+          additional_notes: (string)[] | null
           branch_id: string | null
           company_address: string | null
           company_name: string | null
           company_phone: string | null
           created_at: string
+          custom_code: string | null
+          default_due_days: number | null
+          document_link_base: string | null
+          font_address_size: number | null
+          font_branch_info_size: number | null
+          font_company_name_size: number | null
+          font_family: string | null
+          font_invoice_id_size: number | null
+          font_served_by_size: number | null
+          font_terms_size: number | null
+          font_title_size: number | null
+          font_transaction_code_size: number | null
           footer_note: string | null
+          footer_text: string | null
+          header_tagline: string | null
+          header_tagline_align: string | null
           id: string
+          logo_type: string | null
           logo_url: string | null
+          number_format: string | null
+          number_prefix: string | null
+          pdf_name_format: string | null
+          sequence_reset: string | null
+          sequence_start: number | null
           show_logo: boolean
+          signature_type: string | null
+          signature_url: string | null
+          stamp_sub_text: string | null
+          stamp_text: string | null
+          terms_json: Json | null
           updated_at: string
+          use_date_reset: boolean | null
+          wa_template: string | null
         }
         Insert: {
+          additional_notes?: (string)[] | null
           branch_id?: string | null
           company_address?: string | null
           company_name?: string | null
           company_phone?: string | null
           created_at?: string
+          custom_code?: string | null
+          default_due_days?: number | null
+          document_link_base?: string | null
+          font_address_size?: number | null
+          font_branch_info_size?: number | null
+          font_company_name_size?: number | null
+          font_family?: string | null
+          font_invoice_id_size?: number | null
+          font_served_by_size?: number | null
+          font_terms_size?: number | null
+          font_title_size?: number | null
+          font_transaction_code_size?: number | null
           footer_note?: string | null
+          footer_text?: string | null
+          header_tagline?: string | null
+          header_tagline_align?: string | null
           id?: string
+          logo_type?: string | null
           logo_url?: string | null
+          number_format?: string | null
+          number_prefix?: string | null
+          pdf_name_format?: string | null
+          sequence_reset?: string | null
+          sequence_start?: number | null
           show_logo?: boolean
+          signature_type?: string | null
+          signature_url?: string | null
+          stamp_sub_text?: string | null
+          stamp_text?: string | null
+          terms_json?: Json | null
           updated_at?: string
+          use_date_reset?: boolean | null
+          wa_template?: string | null
         }
         Update: {
+          additional_notes?: (string)[] | null
           branch_id?: string | null
           company_address?: string | null
           company_name?: string | null
           company_phone?: string | null
           created_at?: string
+          custom_code?: string | null
+          default_due_days?: number | null
+          document_link_base?: string | null
+          font_address_size?: number | null
+          font_branch_info_size?: number | null
+          font_company_name_size?: number | null
+          font_family?: string | null
+          font_invoice_id_size?: number | null
+          font_served_by_size?: number | null
+          font_terms_size?: number | null
+          font_title_size?: number | null
+          font_transaction_code_size?: number | null
           footer_note?: string | null
+          footer_text?: string | null
+          header_tagline?: string | null
+          header_tagline_align?: string | null
           id?: string
+          logo_type?: string | null
           logo_url?: string | null
+          number_format?: string | null
+          number_prefix?: string | null
+          pdf_name_format?: string | null
+          sequence_reset?: string | null
+          sequence_start?: number | null
           show_logo?: boolean
+          signature_type?: string | null
+          signature_url?: string | null
+          stamp_sub_text?: string | null
+          stamp_text?: string | null
+          terms_json?: Json | null
           updated_at?: string
+          use_date_reset?: boolean | null
+          wa_template?: string | null
         }
         Relationships: [
           {
@@ -916,6 +1207,7 @@ export type Database = {
         Row: {
           branch_id: string
           created_at: string
+          created_by: string | null
           cron_time: string | null
           days_of_week: number[] | null
           id: string
@@ -928,6 +1220,7 @@ export type Database = {
         Insert: {
           branch_id: string
           created_at?: string
+          created_by?: string | null
           cron_time?: string | null
           days_of_week?: number[] | null
           id?: string
@@ -940,6 +1233,7 @@ export type Database = {
         Update: {
           branch_id?: string
           created_at?: string
+          created_by?: string | null
           cron_time?: string | null
           days_of_week?: number[] | null
           id?: string
@@ -1181,6 +1475,7 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
+          qris_image_url: string | null
           sort_order: number
           type: string
           updated_at: string
@@ -1194,6 +1489,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name: string
+          qris_image_url?: string | null
           sort_order?: number
           type?: string
           updated_at?: string
@@ -1207,6 +1503,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
+          qris_image_url?: string | null
           sort_order?: number
           type?: string
           updated_at?: string
@@ -1295,6 +1592,7 @@ export type Database = {
       }
       reviews: {
         Row: {
+          categories: (string)[] | null
           comment: string | null
           created_at: string
           customer_id: string | null
@@ -1304,9 +1602,13 @@ export type Database = {
           is_featured: boolean
           product_name: string | null
           rating: number
+          review_text: string | null
+          reviewer_name: string | null
+          source: string | null
           updated_at: string
         }
         Insert: {
+          categories?: (string)[] | null
           comment?: string | null
           created_at?: string
           customer_id?: string | null
@@ -1316,9 +1618,13 @@ export type Database = {
           is_featured?: boolean
           product_name?: string | null
           rating?: number
+          review_text?: string | null
+          reviewer_name?: string | null
+          source?: string | null
           updated_at?: string
         }
         Update: {
+          categories?: (string)[] | null
           comment?: string | null
           created_at?: string
           customer_id?: string | null
@@ -1328,6 +1634,9 @@ export type Database = {
           is_featured?: boolean
           product_name?: string | null
           rating?: number
+          review_text?: string | null
+          reviewer_name?: string | null
+          source?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -1339,7 +1648,12 @@ export type Database = {
           created_at: string
           discount_amount: number | null
           discount_percent: number | null
+          discount_type: string | null
+          discount_value: number | null
           id: string
+          series: string | null
+          storage_gb: number | null
+          warranty_type: string | null
         }
         Insert: {
           campaign_id: string
@@ -1347,7 +1661,12 @@ export type Database = {
           created_at?: string
           discount_amount?: number | null
           discount_percent?: number | null
+          discount_type?: string | null
+          discount_value?: number | null
           id?: string
+          series?: string | null
+          storage_gb?: number | null
+          warranty_type?: string | null
         }
         Update: {
           campaign_id?: string
@@ -1355,7 +1674,12 @@ export type Database = {
           created_at?: string
           discount_amount?: number | null
           discount_percent?: number | null
+          discount_type?: string | null
+          discount_value?: number | null
           id?: string
+          series?: string | null
+          storage_gb?: number | null
+          warranty_type?: string | null
         }
         Relationships: [
           {
@@ -1376,37 +1700,55 @@ export type Database = {
       }
       sale_campaigns: {
         Row: {
+          banner_urls: (string)[] | null
           campaign_name: string
           created_at: string
+          created_by: string | null
+          description: string | null
           end_time: string | null
           gradient_end: string | null
           gradient_start: string | null
           id: string
           is_active: boolean
+          show_popup: boolean | null
           start_time: string | null
+          subtitle: string | null
           updated_at: string
+          updated_by: string | null
         }
         Insert: {
+          banner_urls?: (string)[] | null
           campaign_name: string
           created_at?: string
+          created_by?: string | null
+          description?: string | null
           end_time?: string | null
           gradient_end?: string | null
           gradient_start?: string | null
           id?: string
           is_active?: boolean
+          show_popup?: boolean | null
           start_time?: string | null
+          subtitle?: string | null
           updated_at?: string
+          updated_by?: string | null
         }
         Update: {
+          banner_urls?: (string)[] | null
           campaign_name?: string
           created_at?: string
+          created_by?: string | null
+          description?: string | null
           end_time?: string | null
           gradient_end?: string | null
           gradient_start?: string | null
           id?: string
           is_active?: boolean
+          show_popup?: boolean | null
           start_time?: string | null
+          subtitle?: string | null
           updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -1635,9 +1977,7 @@ export type Database = {
           batch_code: string | null
           battery_health: number | null
           branch_id: string | null
-          condition_status:
-            | Database["public"]["Enums"]["condition_status"]
-            | null
+          condition_status: Database["public"]["Enums"]["condition_status"] | null
           cost_price: number | null
           cost_price_per_unit: number | null
           created_at: string
@@ -1661,15 +2001,15 @@ export type Database = {
           stock_status: string
           supplier: string | null
           supplier_id: string | null
+          unit_photo_url: string | null
+          unit_photo_urls: (string)[] | null
           updated_at: string
         }
         Insert: {
           batch_code?: string | null
           battery_health?: number | null
           branch_id?: string | null
-          condition_status?:
-            | Database["public"]["Enums"]["condition_status"]
-            | null
+          condition_status?: Database["public"]["Enums"]["condition_status"] | null
           cost_price?: number | null
           cost_price_per_unit?: number | null
           created_at?: string
@@ -1693,15 +2033,15 @@ export type Database = {
           stock_status?: string
           supplier?: string | null
           supplier_id?: string | null
+          unit_photo_url?: string | null
+          unit_photo_urls?: (string)[] | null
           updated_at?: string
         }
         Update: {
           batch_code?: string | null
           battery_health?: number | null
           branch_id?: string | null
-          condition_status?:
-            | Database["public"]["Enums"]["condition_status"]
-            | null
+          condition_status?: Database["public"]["Enums"]["condition_status"] | null
           cost_price?: number | null
           cost_price_per_unit?: number | null
           created_at?: string
@@ -1725,6 +2065,8 @@ export type Database = {
           stock_status?: string
           supplier?: string | null
           supplier_id?: string | null
+          unit_photo_url?: string | null
+          unit_photo_urls?: (string)[] | null
           updated_at?: string
         }
         Relationships: [
@@ -1841,8 +2183,39 @@ export type Database = {
         }
         Relationships: []
       }
+      transaction_bonus_claims: {
+        Row: {
+          chosen_bonus_id: string | null
+          created_at: string
+          id: string
+          review_proof_url: string
+          submitted_at: string
+          submitted_by: string | null
+          transaction_id: string
+        }
+        Insert: {
+          chosen_bonus_id?: string | null
+          created_at?: string
+          id?: string
+          review_proof_url: string
+          submitted_at?: string
+          submitted_by?: string | null
+          transaction_id: string
+        }
+        Update: {
+          chosen_bonus_id?: string | null
+          created_at?: string
+          id?: string
+          review_proof_url?: string
+          submitted_at?: string
+          submitted_by?: string | null
+          transaction_id?: string
+        }
+        Relationships: []
+      }
       transaction_items: {
         Row: {
+          accessory_id: string | null
           created_at: string
           id: string
           imei: string | null
@@ -1857,6 +2230,7 @@ export type Database = {
           unit_price: number
         }
         Insert: {
+          accessory_id?: string | null
           created_at?: string
           id?: string
           imei?: string | null
@@ -1871,6 +2245,7 @@ export type Database = {
           unit_price?: number
         }
         Update: {
+          accessory_id?: string | null
           created_at?: string
           id?: string
           imei?: string | null
@@ -1903,76 +2278,115 @@ export type Database = {
       }
       transactions: {
         Row: {
+          admin_notes: string | null
           branch_id: string | null
+          cancellation_reason: string | null
           channel: Database["public"]["Enums"]["sold_channel"] | null
+          confirmed_at: string | null
           created_at: string
+          created_by: string | null
           customer_address: string | null
           customer_email: string | null
           customer_name: string | null
           customer_phone: string | null
           customer_user_id: string | null
           discount: number
+          discount_amount: number | null
+          discount_code: string | null
+          doku_expired_date: string | null
+          doku_payment_url: string | null
+          doku_token_id: string | null
           grand_total: number
           handled_by: string | null
           handled_by_name: string | null
           id: string
           notes: string | null
           payment_method: string | null
+          payment_method_id: string | null
           payment_method_name: string | null
           payment_status: string
           shipping_courier: string | null
           shipping_service: string | null
+          source_type: string | null
+          split_channels: Json | null
           status: string
+          subtotal: number | null
           total: number
           transaction_code: string | null
           updated_at: string
         }
         Insert: {
+          admin_notes?: string | null
           branch_id?: string | null
+          cancellation_reason?: string | null
           channel?: Database["public"]["Enums"]["sold_channel"] | null
+          confirmed_at?: string | null
           created_at?: string
+          created_by?: string | null
           customer_address?: string | null
           customer_email?: string | null
           customer_name?: string | null
           customer_phone?: string | null
           customer_user_id?: string | null
           discount?: number
+          discount_amount?: number | null
+          discount_code?: string | null
+          doku_expired_date?: string | null
+          doku_payment_url?: string | null
+          doku_token_id?: string | null
           grand_total?: number
           handled_by?: string | null
           handled_by_name?: string | null
           id?: string
           notes?: string | null
           payment_method?: string | null
+          payment_method_id?: string | null
           payment_method_name?: string | null
           payment_status?: string
           shipping_courier?: string | null
           shipping_service?: string | null
+          source_type?: string | null
+          split_channels?: Json | null
           status?: string
+          subtotal?: number | null
           total?: number
           transaction_code?: string | null
           updated_at?: string
         }
         Update: {
+          admin_notes?: string | null
           branch_id?: string | null
+          cancellation_reason?: string | null
           channel?: Database["public"]["Enums"]["sold_channel"] | null
+          confirmed_at?: string | null
           created_at?: string
+          created_by?: string | null
           customer_address?: string | null
           customer_email?: string | null
           customer_name?: string | null
           customer_phone?: string | null
           customer_user_id?: string | null
           discount?: number
+          discount_amount?: number | null
+          discount_code?: string | null
+          doku_expired_date?: string | null
+          doku_payment_url?: string | null
+          doku_token_id?: string | null
           grand_total?: number
           handled_by?: string | null
           handled_by_name?: string | null
           id?: string
           notes?: string | null
           payment_method?: string | null
+          payment_method_id?: string | null
           payment_method_name?: string | null
           payment_status?: string
           shipping_courier?: string | null
           shipping_service?: string | null
+          source_type?: string | null
+          split_channels?: Json | null
           status?: string
+          subtotal?: number | null
           total?: number
           transaction_code?: string | null
           updated_at?: string
@@ -2156,11 +2570,15 @@ export type Database = {
           claimed_by: string | null
           completed_at: string | null
           created_at: string
+          created_by: string | null
+          customer_name: string | null
           description: string | null
           id: string
+          imei: string | null
           is_imei_warranty_claimed: boolean
           issue_description: string | null
           notes: string | null
+          product_label: string | null
           repair_branch_id: string | null
           repair_cost: number | null
           replacement_unit_id: string | null
@@ -2180,11 +2598,15 @@ export type Database = {
           claimed_by?: string | null
           completed_at?: string | null
           created_at?: string
+          created_by?: string | null
+          customer_name?: string | null
           description?: string | null
           id?: string
+          imei?: string | null
           is_imei_warranty_claimed?: boolean
           issue_description?: string | null
           notes?: string | null
+          product_label?: string | null
           repair_branch_id?: string | null
           repair_cost?: number | null
           replacement_unit_id?: string | null
@@ -2204,11 +2626,15 @@ export type Database = {
           claimed_by?: string | null
           completed_at?: string | null
           created_at?: string
+          created_by?: string | null
+          customer_name?: string | null
           description?: string | null
           id?: string
+          imei?: string | null
           is_imei_warranty_claimed?: boolean
           issue_description?: string | null
           notes?: string | null
+          product_label?: string | null
           repair_branch_id?: string | null
           repair_cost?: number | null
           replacement_unit_id?: string | null

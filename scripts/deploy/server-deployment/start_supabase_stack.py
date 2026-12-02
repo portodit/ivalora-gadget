@@ -12,6 +12,7 @@ import time
 sys.stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", errors="replace", closefd=False)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vps_credentials import load_vps_credentials
+from ssh_client import connect as ssh_connect
 
 try:
     import paramiko
@@ -105,9 +106,7 @@ def main():
     print(f"Target: {HOST} as {USER}")
     print("=" * 64)
 
-    client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    client.connect(HOST, username=USER, password=PWD, timeout=30, banner_timeout=30, auth_timeout=30)
+    client = ssh_connect(HOST, USER, PWD)
     print("Terhubung.")
     sftp = client.open_sftp()
 

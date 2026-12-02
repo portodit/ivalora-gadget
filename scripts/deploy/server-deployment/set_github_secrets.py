@@ -32,6 +32,17 @@ except ImportError:
 
 
 def get_github_token():
+    """Token dari env var / file token, lalu fallback ke git credential manager.
+
+    Token tidak pernah dicetak dan tidak masuk ke command line.
+    """
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT")
+    if not token:
+        token_file = os.environ.get("GH_PAT_FILE")
+        if token_file and Path(token_file).exists():
+            token = Path(token_file).read_text(encoding="utf-8").strip()
+    if token:
+        return token
     out = subprocess.run(
         ["git", "credential", "fill"],
         input="protocol=https\nhost=github.com\n\n",
@@ -145,9 +156,15 @@ def main():
         set_secret(token, name, value)
 
     existing = api("GET", f"/repos/{REPO}/actions/secrets", token)
+    names = {s["name"] for s in existing.get("secrets", [])}
     print("\nSecret terdaftar di repo:")
     for s in existing.get("secrets", []):
         print(f"  - {s['name']} (update {s['updated_at']})")
+
+    # VPS_PASSWORD adalah duplikat dari VPS_PASS dan tidak dipakai workflow.
+    if "VPS_PASSWORD" in names:
+        api("DELETE", f"/repos/{REPO}/actions/secrets/VPS_PASSWORD", token)
+        print("\n  OK  VPS_PASSWORD (duplikat) dihapus")
 
 
 if __name__ == "__main__":

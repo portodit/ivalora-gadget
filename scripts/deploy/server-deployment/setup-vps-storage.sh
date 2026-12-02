@@ -17,7 +17,7 @@ warn() { echo -e "${YELLOW}[!!] $1${NC}"; }
 step() { echo -e "\n${BOLD}${BLUE}=== $1 ===${NC}"; }
 
 UPLOAD_DIR="/var/www/ivalora/uploads"
-APP_USER="ivalora"
+APP_USER="${APP_USER:-ivlr}"
 MAX_UPLOAD_MB=10
 UPLOAD_SERVICE_PORT=3001
 
@@ -110,14 +110,15 @@ app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
   }
   res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Api-Secret');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Api-Secret, x-api-key, X-Api-Key');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
 
 // ── Auth middleware
 const authCheck = (req, res, next) => {
-  const secret = req.headers['x-api-secret'] || req.query.secret;
+  const secret = req.headers['x-api-key'] || req.headers['x-api-secret']
+              || req.headers['authorization'] || req.query.secret;
   if (secret !== API_SECRET) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -291,7 +292,7 @@ server {
     listen 80;
     server_name ivaloragadget.com www.ivaloragadget.com 103.183.74.104;
 
-    root /var/www/ivalora/dist;
+    root /var/www/ivalora/current/dist;
     index index.html;
 
     # ── Upload API — proxy ke Node.js service

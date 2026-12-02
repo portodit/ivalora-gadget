@@ -60,17 +60,26 @@ function send(method, params = {}) {
 }
 async function evaluate(expression) {
   const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + " " + JSON.stringify(r.exceptionDetails.exception?.description ?? ""));
-  return r.result.value;
+  if (r.exceptionDetails) return null;
+  return r.result?.value;
 }
 
 try {
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Page.navigate", { url: "http://localhost:5173/admin/login" });
-  await sleep(4000);
 
-  await evaluate(`(() => {
+  // Tunggu form benar-benar ter-mount (React StrictMode + dev server transform bisa lambat).
+  let ready = false;
+  for (let i = 0; i < 40; i++) {
+    const n = await evaluate("document.querySelectorAll('input').length");
+    if (typeof n === "number" && n > 0) { ready = true; break; }
+    await sleep(1000);
+  }
+  if (!ready) throw new Error("form login tidak pernah ter-mount");
+  await sleep(500);
+
+  const filled = await evaluate(`(() => {
     const inputs = [...document.querySelectorAll('input')];
     const set = (el, v) => {
       const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
@@ -81,6 +90,7 @@ try {
     set(inputs.find(i => i.type === 'password'), 'admin123');
     return true;
   })()`);
+  if (filled !== true) throw new Error("gagal mengisi form login");
   await sleep(300);
 
   await evaluate(`(() => {
@@ -91,8 +101,14 @@ try {
   })()`);
   await sleep(5000);
 
-  const otpText = await evaluate("document.body.innerText");
-  const shown = otpText.match(/kode OTP:\s*\n?\s*(\d{6})/i);
+  let otpText = "";
+  let shown = null;
+  for (let i = 0; i < 30; i++) {
+    otpText = (await evaluate("document.body.innerText")) ?? "";
+    shown = otpText.match(/kode OTP:\s*\n?\s*(\d{6})/i);
+    if (shown) break;
+    await sleep(1000);
+  }
   if (!shown) throw new Error("halaman OTP tidak tampil: " + otpText.replace(/\s+/g, " ").slice(0, 200));
   await evaluate(`(() => {
     const btn = [...document.querySelectorAll('button')].find(b => /^Verifikasi/i.test(b.innerText.trim()));
@@ -104,19 +120,22 @@ try {
 
   // Ke halaman Master Produk
   await send("Page.navigate", { url: "http://localhost:5173/admin/master-produk" });
-  await sleep(6000);
-
-  const summary = await evaluate(`(() => {
-    const rows = [...document.querySelectorAll('table tbody tr')];
-    const cells = (tr) => [...tr.querySelectorAll('td')].map(td => td.innerText.replace(/\\s+/g, ' ').trim());
-    return {
-      url: location.href,
-      rowCount: rows.length,
-      heading: document.body.innerText.replace(/\\s+/g,' ').slice(0, 200),
-      rows: rows.slice(0, 8).map(cells),
-      typeText: [...new Set(rows.flatMap(cells).filter(c => /Resmi|Inter|Whitelist/i.test(c)))],
-    };
-  })()`);
+  let summary = null;
+  for (let i = 0; i < 30; i++) {
+    summary = await evaluate(`(() => {
+      const rows = [...document.querySelectorAll('table tbody tr')];
+      const cells = (tr) => [...tr.querySelectorAll('td')].map(td => td.innerText.replace(/\\s+/g, ' ').trim());
+      return {
+        url: location.href,
+        rowCount: rows.length,
+        heading: document.body.innerText.replace(/\\s+/g,' ').slice(0, 200),
+        rows: rows.slice(0, 8).map(cells),
+        typeText: [...new Set(rows.flatMap(cells).filter(c => /Resmi|Inter|Whitelist/i.test(c)))],
+      };
+    })()`);
+    if (summary?.rowCount > 0) break;
+    await sleep(1000);
+  }
 
   console.log("URL       :", summary.url);
   console.log("jumlah baris:", summary.rowCount);

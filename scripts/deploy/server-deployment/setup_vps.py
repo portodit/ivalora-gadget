@@ -19,6 +19,7 @@ import time
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vps_credentials import load_vps_credentials
+from ssh_client import connect as ssh_connect
 
 ENABLE_FIREWALL = "--enable-firewall" in sys.argv
 DRY_RUN = "--dry-run" in sys.argv
@@ -49,8 +50,10 @@ NGINX_SITE = """server {
         try_files $uri $uri/ /index.html;
     }
 
-    # File yang sudah terupload (produk, bukti transfer, faktur PDF)
-    location /uploads/ {
+    # File yang sudah terupload (produk, bukti transfer, faktur PDF).
+    # ^~ wajib: tanpa itu location regex aset di bawah akan menimpa file
+    # berekstensi .jpg/.png yang diupload dan mengembalikan 404.
+    location ^~ /uploads/ {
         alias /var/www/ivalora/uploads/;
         expires 30d;
         add_header Cache-Control "public";
@@ -59,6 +62,31 @@ NGINX_SITE = """server {
         limit_except GET {
             deny all;
         }
+    }
+
+    # Upload service (Express) - path prefix dibuang sebelum proxy
+    location /upload-api/ {
+        proxy_pass http://127.0.0.1:3001/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        client_max_body_size 12m;
+    }
+
+    # Supabase self-hosted (Kong gateway). Prefix dibuang agar path internal
+    # (/rest/v1, /auth/v1, /storage/v1) diteruskan apa adanya.
+    location /supabase/ {
+        proxy_pass http://127.0.0.1:8000/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+        client_max_body_size 50m;
     }
 
     # Aset statis dengan hash di filename -> cache 1 tahun
@@ -162,10 +190,8 @@ def main():
         print("Firewall: dilewati (pakai --enable-firewall untuk mengaktifkan)")
     print("=" * 64)
 
-    client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     print(f"\nMenghubungkan ke {HOST}...")
-    client.connect(HOST, username=USER, password=PWD, timeout=30, banner_timeout=30, auth_timeout=30)
+    client = ssh_connect(HOST, USER, PWD)
     print("Terhubung.")
 
     sftp = client.open_sftp()

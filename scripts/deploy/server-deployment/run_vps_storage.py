@@ -3,15 +3,14 @@ import os
 import sys, io, time
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 import paramiko
+from ssh_client import connect as ssh_connect
 
 VPS_HOST = "103.183.74.104"
 VPS_USER = "ivalora"
 VPS_PASS = os.environ["VPS_PASS"]
 SCRIPT_DIR = r"C:\Users\USER\Downloads\IVALORA-GADGET\scripts\deploy\server-deployment"
 
-client = paramiko.SSHClient()
-client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-client.connect(VPS_HOST, username=VPS_USER, password=VPS_PASS, timeout=30)
+client = ssh_connect(VPS_HOST, VPS_USER, VPS_PASS)
 sftp = client.open_sftp()
 
 print("Uploading setup-vps-storage.sh...")

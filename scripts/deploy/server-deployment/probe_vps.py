@@ -43,11 +43,9 @@ CHECKS = [
 
 
 def main():
-    client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     print(f"Connecting to {HOST} as {USER}...")
     try:
-        client.connect(HOST, username=USER, password=PWD, timeout=30, banner_timeout=30, auth_timeout=30)
+        client = ssh_connect(HOST, USER, PWD)
     except Exception as e:
         print(f"CONNECT FAILED: {type(e).__name__}: {e}")
         sys.exit(1)
