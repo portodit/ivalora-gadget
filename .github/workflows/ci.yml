@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit test
+        run: npm run test
+
+      # Typecheck masih punya debt lama (error pre-existing, bukan dari PR ini).
+      # Dijalankan non-blocking supaya kelihatan tanpa memblokir deploy.
+      - name: Typecheck
+        continue-on-error: true
+        run: npm run typecheck

@@ -1,0 +1,132 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+  VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+  VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+  VITE_SUPABASE_PROJECT_ID: ${{ secrets.VITE_SUPABASE_PROJECT_ID }}
+  VITE_UPLOAD_URL: ${{ secrets.VITE_UPLOAD_URL }}
+  VITE_UPLOAD_SECRET: ${{ secrets.VITE_UPLOAD_SECRET }}
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit test
+        run: npm run test
+
+      - name: Build
+        run: npm run build:ci
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to VPS
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Install rsync + sshpass
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rsync sshpass
+
+      - name: Setup SSH known_hosts
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+          echo "VPS_HOST=${{ secrets.VPS_HOST }}" >> ~/.ssh/env
+          echo "VPS_USER=${{ secrets.VPS_USER }}" >> ~/.ssh/env
+          echo "VPS_PASS=${{ secrets.VPS_PASS }}" >> ~/.ssh/env
+
+      - name: Tentukan release ID
+        id: release
+        run: |
+          RELEASE_ID="release-$(date +%Y%m%d%H%M%S)-${GITHUB_SHA::8}"
+          echo "id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
+          echo "remote=/var/www/ivalora/releases/$RELEASE_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release
+        env:
+          SSHPASS: ${{ secrets.VPS_PASS }}
+        run: |
+          set -euo pipefail
+          source ~/.ssh/env
+          export SSHPASS
+
+          REMOTE_RELEASE="${{ steps.release.outputs.remote }}"
+
+          sshpass -e ssh -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" \
+            "mkdir -p '$REMOTE_RELEASE/dist'"
+
+          rsync -az --delete \
+            -e "sshpass -e ssh -o StrictHostKeyChecking=yes" \
+            dist/ "$VPS_USER@$VPS_HOST:$REMOTE_RELEASE/dist/"
+
+      - name: Switch release & verify
+        env:
+          SSHPASS: ${{ secrets.VPS_PASS }}
+          REMOTE_RELEASE: ${{ steps.release.outputs.remote }}
+        run: |
+          set -euo pipefail
+          source ~/.ssh/env
+          export SSHPASS
+
+          sshpass -e ssh -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" <<EOF
+          set -e
+          # Simpan release lama untuk rollback
+          if [ -L /var/www/ivalora/current ]; then
+            readlink /var/www/ivalora/current > /var/www/ivalora/previous-release || true
+          fi
+
+          # Atomik: symlink diganti ke release baru
+          ln -sfn '$REMOTE_RELEASE' /var/www/ivalora/current.new
+          mv -Tf /var/www/ivalora/current.new /var/www/ivalora/current
+
+          # Bersihkan release lama, sisakan 3 terakhir
+          cd /var/www/ivalora/releases
+          ls -1dt release-* 2>/dev/null | tail -n +4 | xargs -r rm -rf
+
+          # Verifikasi
+          curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://localhost/
+          echo "Active release: \$(readlink /var/www/ivalora/current)"
+          EOF
+
+      - name: Health check
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://${{ secrets.VPS_HOST }}/")
+          echo "HTTP $code"
+          test "$code" = "200"
