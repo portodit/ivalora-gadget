@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/contexts/shared/LocaleContext";
 import { useCustomerAuth } from "@/contexts/customer/CustomerAuthContext";
+import { SUPABASE_KEY } from "@/integrations/supabase/client";
 import { supabaseCustomer } from "@/integrations/supabase/customer-client";
 import { getCart, clearCart, type CartItem } from "@/pages/customer/shop/CartPage";
 import { useToast } from "@/hooks/shared/use-toast";
@@ -375,7 +376,7 @@ export default function CheckoutPage() {
     setShippingOptions([]);
     try {
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      const supabaseKey = SUPABASE_KEY;
       
       // Calculate total weight from all items
       const totalWeight = items.reduce((sum, i) => sum + (i.weightGram ?? 200), 0);
@@ -515,7 +516,7 @@ export default function CheckoutPage() {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
-          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          apikey: SUPABASE_KEY,
         },
         body: JSON.stringify({
           unitIds: items.map(i => i.unitId),

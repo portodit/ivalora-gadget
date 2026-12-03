@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-04-12
 **Penulis:** Claude (Cloud Architect mode)
-**Target VPS:** 103.183.74.104 (user: ivalora)
+**Target VPS:** 210.79.190.214 (user: ivalora)
 **Status:** 📋 Planning
 
 ---
@@ -32,7 +32,7 @@ Deploy IVALORA GADGET ke VPS production sehingga bisa diakses dari domain publik
                            │ GitHub Actions (CI/CD)
                            ▼
 ┌─────────────────────────────────────────────────────────────┐
-│  VPS 103.183.74.104                                         │
+│  VPS 210.79.190.214                                         │
 │                                                             │
 │  ┌─────────────────────────────────────────────────────┐   │
 │  │  nginx (port 80/443)                                │   │
@@ -133,7 +133,7 @@ Developer cukup `git push` — tidak perlu SSH ke server manual.
 
 Sebelum deploy, perlu:
 - [ ] Domain (contoh: `ivalora.id` atau subdomain `app.ivalora.id`)
-- [ ] DNS A record → `103.183.74.104`
+- [ ] DNS A record → `210.79.190.214`
 - [ ] SSL certificate (via Certbot/Let's Encrypt — gratis, auto-renew)
 
 Kalau belum ada domain, bisa akses via IP dulu (HTTP only, tanpa SSL).
@@ -224,7 +224,7 @@ Yang ada di Supabase Secrets (aman, tidak di git):
 └── DOKU_MERCHANT_PUBLIC_KEY
 
 Yang ada di GitHub Secrets (untuk CI/CD):
-├── VPS_HOST = 103.183.74.104
+├── VPS_HOST = 210.79.190.214
 ├── VPS_USER = ivalora
 ├── VPS_SSH_KEY = (SSH private key untuk deploy)
 ├── VITE_SUPABASE_URL

@@ -1,20 +1,23 @@
-"""Run setup-vps-storage.sh on VPS and capture the generated API secret."""
+"""Run setup-vps-storage.sh on VPS dan simpan API secret ke file lokal.
+
+API secret tidak dicetak ke terminal; ditulis ke file di luar repo.
+"""
 import os
 import sys, io, time
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 import paramiko
 from ssh_client import connect as ssh_connect
 
-VPS_HOST = "103.183.74.104"
-VPS_USER = "ivalora"
+VPS_HOST = "210.79.190.214"
+VPS_USER = "ivlr"
 VPS_PASS = os.environ["VPS_PASS"]
-SCRIPT_DIR = r"C:\Users\USER\Downloads\IVALORA-GADGET\scripts\deploy\server-deployment"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 client = ssh_connect(VPS_HOST, VPS_USER, VPS_PASS)
 sftp = client.open_sftp()
 
 print("Uploading setup-vps-storage.sh...")
-sftp.put(f"{SCRIPT_DIR}\\setup-vps-storage.sh", "/home/ivalora/setup-vps-storage.sh")
+sftp.put(os.path.join(SCRIPT_DIR, "setup-vps-storage.sh"), f"/home/{VPS_USER}/setup-vps-storage.sh")
 sftp.close()
 
 # Fix line endings (Windows CRLF -> Unix LF) and make executable
@@ -44,7 +47,7 @@ print("=" * 60)
 
 # Also try reading .env from the service dir
 if not api_secret:
-    _, o2, _ = client.exec_command("cat /home/ivalora/upload-service/.env 2>/dev/null")
+    _, o2, _ = client.exec_command(f"cat /home/{VPS_USER}/upload-service/.env 2>/dev/null")
     env_content = o2.read().decode("utf-8", errors="replace")
     for line in env_content.splitlines():
         if line.startswith("API_SECRET="):
@@ -53,10 +56,13 @@ if not api_secret:
 client.close()
 
 if api_secret:
-    print(f"\nAPI_SECRET = {api_secret}")
-    print("\nTambahkan ke .env project:")
-    print(f'VITE_UPLOAD_URL="https://ivaloragadget.com/upload-api"')
-    print(f'VITE_UPLOAD_SECRET="{api_secret}"')
+    out_path = os.path.join(os.environ.get("TEMP", "/tmp"), "ivalora_upload_secret.env")
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(f"API_SECRET={api_secret}\n")
+    os.chmod(out_path, 0o600)
+    print(f"\nAPI_SECRET disimpan ke {out_path} (mode 600, tidak dicetak).")
+    print('Tambahkan ke .env project:')
+    print('VITE_UPLOAD_URL="http://210.79.190.214/upload-api"')
 else:
     print("\nGagal mendapat API secret otomatis.")
-    print("Jalankan manual di VPS: cat ~/upload-service/.env")
+    print(f"Jalankan manual di VPS: cat /home/{VPS_USER}/upload-service/.env")

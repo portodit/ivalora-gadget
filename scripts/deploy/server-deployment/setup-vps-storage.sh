@@ -3,7 +3,7 @@
 #  IVALORA GADGET — VPS File Storage Setup
 #  Alternatif Supabase Storage: simpan PDF/foto langsung di VPS
 #
-#  Jalankan di VPS sekarang (103.183.74.104)
+#  Jalankan di VPS sekarang (210.79.190.214)
 #  Usage: chmod +x setup-vps-storage.sh && ./setup-vps-storage.sh
 # ============================================================
 
@@ -290,7 +290,7 @@ NGINX_CONF="/etc/nginx/sites-available/ivalora"
 sudo tee "$NGINX_CONF" > /dev/null << NGINX
 server {
     listen 80;
-    server_name ivaloragadget.com www.ivaloragadget.com 103.183.74.104;
+    server_name ivaloragadget.com www.ivaloragadget.com 210.79.190.214;
 
     root /var/www/ivalora/current/dist;
     index index.html;

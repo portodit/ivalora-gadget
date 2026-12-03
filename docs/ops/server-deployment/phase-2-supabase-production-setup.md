@@ -183,7 +183,7 @@ GitHub Secrets yang harus diisi di repo settings (`Settings → Secrets → Acti
 
 | Secret | Nilai |
 |---|---|
-| `VPS_HOST` | `103.183.74.104` |
+| `VPS_HOST` | `210.79.190.214` |
 | `VPS_USER` | `ivalora` |
 | `VPS_PASSWORD` | lihat memory project ivalora |
 | `VITE_SUPABASE_PROJECT_ID` | `lhizerdgzshgmbygqugu` |

@@ -22,6 +22,9 @@ app.use((req, res, next) => {
   const allowed = [
     'https://ivaloragadget.com',
     'https://www.ivaloragadget.com',
+    'http://ivaloragadget.com',
+    'http://www.ivaloragadget.com',
+    'http://210.79.190.214',
     'http://localhost:8080',
     'http://localhost:5173',
   ];
@@ -38,10 +41,16 @@ app.use((req, res, next) => {
 // ── Auth middleware
 const authCheck = (req, res, next) => {
   let secret = req.headers['x-api-key'] || req.headers['x-api-secret'] || req.query.secret;
+  if (!secret) {
+    const auth = req.headers.authorization;
+    if (typeof auth === 'string') {
+      secret = auth.replace(/^Bearer\s+/i, '').trim();
+    }
+  }
   if (Array.isArray(secret)) secret = secret[0];
   if (typeof secret === 'string' && secret.includes(',')) secret = secret.split(',')[0].trim();
   if (secret !== API_SECRET) {
-    console.log('401 Unauthorized. Received:', secret);
+    console.log('401 Unauthorized.');
     return res.status(401).json({ error: 'Unauthorized' });
   }
   next();

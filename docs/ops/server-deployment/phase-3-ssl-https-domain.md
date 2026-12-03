@@ -13,12 +13,12 @@
 |---|---|---|
 | Port 80 terbuka dari luar | `curl http://ivaloragadget.com` → 200 OK | Perlu konfirmasi IDCloudHost |
 | Port 443 terbuka dari luar | Dibuka otomatis saat certbot jalan | - |
-| DNS A record terpasang | `ping ivaloragadget.com` → 103.183.74.104 | Sudah dikonfigurasi, TTL 300 |
+| DNS A record terpasang | `ping ivaloragadget.com` → 210.79.190.214 | Sudah dikonfigurasi, TTL 300 |
 | DNS sudah propagate | https://dnschecker.org/#A/ivaloragadget.com | Tunggu max 1 jam setelah set DNS |
 | certbot terinstall di VPS | `certbot --version` → 2.9.0 | Sudah terinstall (Phase 1) |
 | nginx running | `sudo systemctl status nginx` | Running (Phase 1) |
 
-> **Jika port 80 masih tertutup:** Hubungi IDCloudHost live chat, minta buka port 80 dan 443 untuk VPS 103.183.74.104.
+> **Jika port 80 masih tertutup:** Hubungi IDCloudHost live chat, minta buka port 80 dan 443 untuk VPS 210.79.190.214.
 
 ---
 

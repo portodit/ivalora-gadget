@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-04-12  
 **Penulis:** Claude (Cloud Architect mode)  
-**Target VPS:** 103.183.74.104 (user: ivalora)  
+**Target VPS:** 210.79.190.214 (user: ivalora)  
 **OS:** Ubuntu 24.04 LTS  
 **Status:** ✅ Selesai
 
@@ -26,7 +26,7 @@
 ## 1. Spesifikasi VPS
 
 ```
-IP         : 103.183.74.104
+IP         : 210.79.190.214
 Hostname   : IVALORASERVER
 User       : ivalora
 OS         : Ubuntu 24.04 LTS
@@ -235,7 +235,7 @@ curl -s http://localhost/ | grep '<title>'
 # Output: <title>IVALORA GADGET</title>
 ```
 
-**Browser test:** http://103.183.74.104 → halaman "IVALORA GADGET — Server berjalan dengan baik."
+**Browser test:** http://210.79.190.214 → halaman "IVALORA GADGET — Server berjalan dengan baik."
 
 ---
 
@@ -243,7 +243,7 @@ curl -s http://localhost/ | grep '<title>'
 
 | Item | Alasan | Di-handle di Phase mana |
 |---|---|---|
-| SSL / HTTPS | Butuh domain dulu (DNS A record → 103.183.74.104) | Phase 4 (setelah domain ready) |
+| SSL / HTTPS | Butuh domain dulu (DNS A record → 210.79.190.214) | Phase 4 (setelah domain ready) |
 | SSH key-only login | Aman, tapi nanti setelah GitHub Actions verified dulu | Phase 4 |
 | Disable root SSH | Sudah default disable di Ubuntu 24.04 (cek: `PermitRootLogin no`) | ✅ Sudah aman |
 | Cloudflare CDN | Opsional, bisa kapanpun | Phase 5 / opsional |
@@ -257,7 +257,7 @@ Untuk Phase 3 (CI/CD), tambahkan di `github.com/portodit/IVALORA-GADGET/settings
 
 | Secret | Value |
 |---|---|
-| `VPS_HOST` | `103.183.74.104` |
+| `VPS_HOST` | `210.79.190.214` |
 | `VPS_USER` | `ivalora` |
 | `VPS_SSH_KEY` | (private key dari section 8 atas) |
 | `VITE_SUPABASE_URL` | `https://mreqldvlkkedcgyxcaon.supabase.co` |
@@ -271,5 +271,5 @@ Untuk Phase 3 (CI/CD), tambahkan di `github.com/portodit/IVALORA-GADGET/settings
 Langkah selanjutnya:
 1. Build React app secara lokal: `pnpm build` → menghasilkan `dist/`
 2. Upload `dist/` ke VPS via `rsync` atau `scp`
-3. Verifikasi di browser: http://103.183.74.104
+3. Verifikasi di browser: http://210.79.190.214
 4. Validasi routing SPA bekerja (buka URL langsung, refresh halaman)

@@ -18,8 +18,8 @@ except ImportError:
     import paramiko
 
 # ── CONFIG ────────────────────────────────────────────────────
-VPS_HOST    = "103.183.74.104"
-VPS_USER    = "ivalora"
+VPS_HOST    = "210.79.190.214"
+VPS_USER    = "ivlr"
 VPS_PASS = os.environ["VPS_PASS"]
 DOMAIN      = "ivaloragadget.com"
 DOMAIN_WWW  = "www.ivaloragadget.com"
@@ -32,11 +32,10 @@ def header(msg): print(f"\n--- {msg} ---")
 
 
 def ssh_connect():
-    client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    client.connect(VPS_HOST, port=22, username=VPS_USER, password=VPS_PASS,
-                   timeout=30, banner_timeout=30)
-    return client
+    """Koneksi dengan verifikasi host key (lihat ssh_client.py)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from ssh_client import connect
+    return connect(VPS_HOST, VPS_USER, VPS_PASS)
 
 
 def ssh_run(client, cmd, sudo_pass=None, timeout=120):

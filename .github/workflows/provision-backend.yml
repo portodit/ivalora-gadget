@@ -1,0 +1,123 @@
+name: Provision Backend
+
+# Menyiapkan backend di VPS: stack Supabase self-hosted, upload service,
+# dan proxy nginx. Dipicu manual karena mengubah state server.
+on:
+  workflow_dispatch:
+    inputs:
+      skip_supabase:
+        description: "Lewati start stack Supabase (mis. hanya upload service + nginx)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: provision-backend
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Provision VPS
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install paramiko pynacl
+
+      - name: Siapkan known_hosts
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_KNOWN_HOSTS }}" | base64 -d > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          ssh-keygen -lf ~/.ssh/known_hosts
+
+      - name: Provision backend
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PASS: ${{ secrets.VPS_PASS }}
+          VITE_UPLOAD_SECRET: ${{ secrets.VITE_UPLOAD_SECRET }}
+          VPS_KNOWN_HOSTS: ~/.ssh/known_hosts
+          SKIP_SUPABASE: ${{ inputs.skip_supabase }}
+        run: |
+          python scripts/deploy/server-deployment/deploy_backend.py
+          python scripts/deploy/server-deployment/seed_admin_users.py
+
+      - name: Simpan kunci API Supabase
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PASS: ${{ secrets.VPS_PASS }}
+          VPS_KNOWN_HOSTS: ~/.ssh/known_hosts
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "scripts/deploy/server-deployment")
+          from vps_credentials import load_vps_credentials
+          from ssh_client import connect
+          import re
+
+          host, user, pwd = load_vps_credentials()
+          c = connect(host, user, pwd)
+          _, so, _ = c.exec_command(
+              "grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' "
+              "/home/ivlr/ivalora/supabase/.env | cut -d= -f2-", timeout=60)
+          lines = so.read().decode().splitlines()
+          c.close()
+          for line in lines:
+              if line.strip():
+                  name, _, value = line.partition("=")
+                  print(f"::add-mask::{name}={value}")
+                  with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+                      f.write(f"{name}={value}\n")
+          PY
+
+      - name: Perbarui secret GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GH_ADMIN_TOKEN }}
+        run: |
+          python - <<'PY'
+          import base64, json, os, urllib.request
+          try:
+              from nacl import encoding, public
+              from nacl.public import SealedBox
+          except ImportError:
+              raise SystemExit("pynacl tidak terinstall")
+
+          repo = os.environ.get("GITHUB_REPOSITORY", "portodit/ivalora-gadget")
+          token = os.environ["GH_TOKEN"]
+
+          def api(method, path, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(f"https://api.github.com{path}", data=data, method=method)
+              req.add_header("Authorization", f"Bearer {token}")
+              req.add_header("Accept", "application/vnd.github+json")
+              req.add_header("X-GitHub-Api-Version", "2022-11-28")
+              if data:
+                  req.add_header("Content-Type", "application/json")
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  raw = resp.read()
+                  return json.loads(raw) if raw else {}
+
+          key = api("GET", f"/repos/{repo}/actions/secrets/public-key")
+          pk = public.PublicKey(key["key"], encoding.Base64Encoder())
+
+          env = {}
+          for line in open(os.environ["GITHUB_ENV"], encoding="utf-8"):
+              k, _, v = line.rstrip("\n").partition("=")
+              env[k] = v
+
+          for name, value in env.items():
+              if name not in ("ANON_KEY", "SERVICE_ROLE_KEY"):
+                  continue
+              box = SealedBox(pk)
+              enc = base64.b64encode(box.encrypt(value.encode())).decode()
+              api("PUT", f"/repos/{repo}/actions/secrets/{name}", {
+                  "encrypted_value": enc, "key_id": key["key_id"], "visibility": "all"})
+              print(f"secret {name} diperbarui")
+          PY

@@ -10,7 +10,7 @@ import {
   QrCode, BadgePercent, Handshake, BadgeCheck,
   Laptop, Watch, Tablet, Headphones,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, SUPABASE_KEY } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/admin/AuthContext";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { SearchableDropdown } from "@/components/shared/SearchableDropdown";
@@ -2138,7 +2138,7 @@ export default function POSPage() {
   // ── Shipping ──────────────────────────────────────────────────────────────
   async function resolveRajaOngkirId(keyword: string): Promise<string | null> {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const supabaseKey = SUPABASE_KEY;
     const cleanKeyword = keyword.replace(/^(Kota|Kabupaten|Kab\.?)\s+/i, "").trim();
     const attempts = [cleanKeyword, keyword];
     for (const kw of attempts) {
@@ -2159,7 +2159,7 @@ export default function POSPage() {
     setShippingOptions([]);
     try {
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      const supabaseKey = SUPABASE_KEY;
 
       // Resolve origin from branch
       let originId: string | null = null;

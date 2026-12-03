@@ -142,7 +142,7 @@ Type=simple
 User=ivlr
 WorkingDirectory=/home/ivlr/upload-service
 Environment=NODE_ENV=production
-Environment=API_SECRET=__API_SECRET__
+EnvironmentFile=/etc/ivalora-upload.env
 ExecStart=/usr/bin/node /home/ivlr/upload-service/server-vps-final.js
 Restart=always
 RestartSec=5
@@ -169,9 +169,27 @@ def run(client, cmd, desc="", timeout=180, check=False):
     return out, err, rc
 
 
-def sudo(cmd, timeout=180):
-    """Jalankan perintah dengan sudo non-interaktif memakai password user."""
-    return f"echo {PWD!r} | sudo -S -p '' {cmd}"
+def sudo(client, cmd, timeout=180, check=False):
+    """Jalankan perintah dengan sudo, password dikirim lewat stdin channel."""
+    label = cmd[:90]
+    print(f"[CMD] sudo {label}")
+    stdin, stdout, stderr = client.exec_command(
+        f"sudo -S -p '' {cmd}", timeout=timeout
+    )
+    stdin.write(PWD + "\n")
+    stdin.flush()
+    stdin.channel.shutdown_write()
+    out = stdout.read().decode("utf-8", errors="replace").strip()
+    err = stderr.read().decode("utf-8", errors="replace").strip()
+    rc = stdout.channel.recv_exit_status()
+    if out:
+        print(out[-2500:])
+    if err:
+        print("[stderr]", err[-800:])
+    print(f"[rc={rc}]")
+    if check and rc != 0:
+        raise SystemExit(f"Gagal: sudo {label}")
+    return out, err, rc
 
 
 def sftp_write(sftp, remote_path, content):
@@ -185,6 +203,26 @@ def upload_tree(sftp, local_root, remote_root, skip=(".temp", "node_modules", ".
         dirnames[:] = [d for d in dirnames if d not in skip]
         rel = os.path.relpath(dirpath, local_root).replace("\\", "/")
         remote_dir = remote_root if rel == "." else f"{remote_root}/{rel}"
+        try:
+            sftp.mkdir(remote_dir)
+        except IOError:
+            pass
+        for name in filenames:
+            sftp.put(os.path.join(dirpath, name), f"{remote_dir}/{name}")
+            uploaded += 1
+    return uploaded
+
+
+def upload_supabase(sftp):
+    """Upload hanya yang dibutuhkan Supabase CLI: config, migrations, seed, functions."""
+    uploaded = 0
+    for name in ("config.toml", "seed.sql"):
+        sftp.put(os.path.join(SUPABASE_DIR, name), f"{REMOTE_SUPABASE}/{name}")
+        uploaded += 1
+    for dirpath, dirnames, filenames in os.walk(os.path.join(SUPABASE_DIR, "migrations")):
+        dirnames[:] = [d for d in dirnames if d not in (".temp", "node_modules", ".git")]
+        rel = os.path.relpath(dirpath, SUPABASE_DIR).replace("\\", "/")
+        remote_dir = f"{REMOTE_SUPABASE}/{rel}"
         try:
             sftp.mkdir(remote_dir)
         except IOError:
@@ -229,88 +267,114 @@ def main():
     run(client, f"rm -rf {REMOTE_UPLOAD_DIR} && mkdir -p {REMOTE_UPLOAD_DIR}",
         "reset folder upload service")
 
-    print("\n=== STEP 2: Upload migration & edge functions ===")
-    count = upload_tree(sftp, SUPABASE_DIR, REMOTE_SUPABASE)
+    print("\n=== STEP 2: Upload migration, seed & edge functions ===")
+    count = upload_supabase(sftp)
     print(f"  {count} file terupload ke {REMOTE_SUPABASE}")
     sftp_write(sftp, f"{REMOTE_SUPABASE}/config.toml", VPS_CONFIG)
     print("  config.toml versi VPS ditulis (API port 8000)")
 
     print("\n=== STEP 3: Jalankan stack Supabase ===")
-    run(client, f"rm -f {REMOTE_LOG}")
-    run(client,
-        f"cd {REMOTE_ROOT} && nohup supabase start -x {EXCLUDED} > {REMOTE_LOG} 2>&1 & echo started",
-        "launch supabase start")
+    skip_supabase = os.environ.get("SKIP_SUPABASE", "").lower() in ("1", "true", "yes")
+    if skip_supabase:
+        print("  SKIP_SUPABASE aktif; stack tidak disentuh.")
+    else:
+        run(client, f"rm -f {REMOTE_LOG}")
+        run(client,
+            f"cd {REMOTE_ROOT} && nohup supabase start -x {EXCLUDED} > {REMOTE_LOG} 2>&1 & echo started",
+            "launch supabase start")
 
-    deadline = time.time() + 1500
-    last = ""
-    ready = False
-    while time.time() < deadline:
-        _, out, _ = run(client, "docker ps --format '{{.Names}}' | sort | tr '\\n' ' '",
-                        "cek container", timeout=60)
-        if out and out != last:
-            last = out
-            print("  containers:", out)
-        if "supabase_kong" in out and "supabase_db" in out:
-            ready = True
-            break
-        time.sleep(20)
-    if not ready:
-        run(client, f"tail -50 {REMOTE_LOG}", "log supabase start", timeout=60)
-        raise SystemExit("Stack Supabase belum siap dalam batas waktu.")
-    print("  Kong + DB running. Menunggu health PostgREST/GoTrue...")
+        deadline = time.time() + 1500
+        last = ""
+        ready = False
+        while time.time() < deadline:
+            _, out, _ = run(client, "docker ps --format '{{.Names}}' | sort | tr '\\n' ' '",
+                            "cek container", timeout=60)
+            if out and out != last:
+                last = out
+                print("  containers:", out)
+            if "supabase_kong" in out and "supabase_db" in out:
+                ready = True
+                break
+            time.sleep(20)
+        if not ready:
+            run(client, f"tail -50 {REMOTE_LOG}", "log supabase start", timeout=60)
+            raise SystemExit("Stack Supabase belum siap dalam batas waktu.")
+        print("  Kong + DB running. Menunggu health PostgREST/GoTrue...")
 
-    for _ in range(30):
-        _, out, _ = run(client,
-                        "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/rest/v1/ ; "
-                        "curl -s -o /dev/null -w ' %{http_code}' http://127.0.0.1:8000/auth/v1/health",
-                        "cek api", timeout=60)
-        if "200" in out and "200" in out:
-            print("  API Supabase sehat (rest + auth = 200).")
-            break
-        time.sleep(10)
+        for _ in range(30):
+            _, out, _ = run(client,
+                            "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/rest/v1/ ; "
+                            "curl -s -o /dev/null -w ' %{http_code}' http://127.0.0.1:8000/auth/v1/health",
+                            "cek api", timeout=60)
+            if "200" in out and "200" in out:
+                print("  API Supabase sehat (rest + auth = 200).")
+                break
+            time.sleep(10)
 
-    print("\n=== STEP 4: Deploy upload service ===")
+        print("\n=== STEP 4: Terapkan seed.sql secara eksplisit ===")
+        # Init script Postgres hanya berjalan saat volume dibuat pertama kali.
+        # Kalau stack sudah pernah start, seed harus di-trigger manual.
+        run(client,
+            f"docker exec -i supabase_db_mreqldvlkkedcgyxcaon psql -U postgres -d postgres "
+            f"-v ON_ERROR_STOP=1 -f - < {REMOTE_SUPABASE}/seed.sql",
+            "apply seed.sql", timeout=180, check=True)
+
+    print("\n=== STEP 5: Deploy upload service ===")
     sftp.put(UPLOAD_SRC, f"{REMOTE_UPLOAD_DIR}/server-vps-final.js")
     sftp_write(sftp, f"{REMOTE_UPLOAD_DIR}/package.json",
                '{"name":"ivalora-upload-service","version":"1.0.0","private":true,'
                '"main":"server-vps-final.js","dependencies":{}}\n')
     run(client, f"cd {REMOTE_UPLOAD_DIR} && npm install --omit=dev express@4 multer@1 sharp@0 uuid@9",
         "npm install upload service", timeout=600, check=True)
-    run(client, f"mkdir -p {REMOTE_UPLOAD_DIR}/uploads && chmod -R 775 {REMOTE_UPLOAD_DIR}",
-        "siapkan direktori upload service")
+    run(client, f"mkdir -p /var/www/ivalora/uploads && sudo -n chown -R ivlr:www-data /var/www/ivalora/uploads 2>/dev/null; chmod -R 775 /var/www/ivalora/uploads",
+        "siapkan direktori upload")
 
-    unit = SYSTEMD_UNIT.replace("__API_SECRET__", api_secret)
+    unit = SYSTEMD_UNIT
     sftp_write(sftp, "/tmp/ivalora-upload.service", unit)
-    run(client, sudo("cp /tmp/ivalora-upload.service /etc/systemd/system/ivalora-upload.service"))
-    run(client, sudo("systemctl daemon-reload"))
-    run(client, sudo("systemctl enable ivalora-upload"), "enable upload service")
-    run(client, sudo("systemctl restart ivalora-upload"), "start upload service")
+    # Secret disimpan terpisah dari unit file, hanya root yang bisa baca.
+    sftp_write(sftp, "/tmp/ivalora-upload.env", f"API_SECRET={api_secret}\n")
+    sudo(client, "cp /tmp/ivalora-upload.service /etc/systemd/system/ivalora-upload.service")
+    sudo(client, "cp /tmp/ivalora-upload.env /etc/ivalora-upload.env")
+    sudo(client, "chown root:root /etc/ivalora-upload.env && chmod 600 /etc/ivalora-upload.env")
+    sudo(client, "systemctl daemon-reload")
+    sudo(client, "systemctl enable ivalora-upload", "enable upload service")
+    sudo(client, "systemctl restart ivalora-upload", "start upload service")
     time.sleep(3)
     run(client, "curl -s -m 10 http://127.0.0.1:3001/health", "health upload service", check=False)
 
-    print("\n=== STEP 5: Konfigurasi nginx ===")
+    print("\n=== STEP 6: Konfigurasi nginx ===")
     sftp_write(sftp, "/tmp/ivalora.nginx", NGINX_CONF)
-    run(client, sudo("cp /tmp/ivalora.nginx /etc/nginx/sites-available/ivalora"))
-    _, err, rc = run(client, sudo("nginx -t"), "validasi konfigurasi nginx")
+    sudo(client, "cp /tmp/ivalora.nginx /etc/nginx/sites-available/ivalora")
+    _, err, rc = sudo(client, "nginx -t", "validasi konfigurasi nginx")
     if rc != 0:
         raise SystemExit("Konfigurasi nginx tidak valid; reload dibatalkan.")
-    run(client, sudo("systemctl reload nginx"), "reload nginx")
+    sudo(client, "systemctl reload nginx", "reload nginx")
 
-    print("\n=== STEP 6: Verifikasi ===")
+    print("\n=== STEP 7: Tutup port internal dari luar ===")
+    # Kong (8000) dan Postgres (54322) hanya perlu diakses lewat nginx
+    # di 127.0.0.1. Kalau ufw aktif, tolak koneksi dari luar.
+    _, out, _ = sudo(client, "ufw status | head -1")
+    if "active" in out.lower():
+        for port in ("8000", "54322", "3001"):
+            sudo(client, f"ufw deny {port}/tcp", f"ufw deny {port}")
+    else:
+        print("  ufw tidak aktif; lewati.")
+
+    print("\n=== STEP 8: Verifikasi ===")
     run(client, "curl -s -o /dev/null -w 'site HTTP %{http_code}\\n' http://127.0.0.1/")
     run(client, "curl -s -o /dev/null -w 'upload-api HTTP %{http_code}\\n' http://127.0.0.1/upload-api/health")
     run(client, "curl -s -o /dev/null -w 'supabase rest HTTP %{http_code}\\n' http://127.0.0.1/supabase/rest/v1/")
     run(client, "docker ps --format '{{.Names}} | {{.Status}}'")
 
-    print("\n=== STEP 7: Simpan kunci API Supabase ke file lokal (tidak dicetak) ===")
-    _, out2, _ = run(client, f"grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' {REMOTE_ROOT}/supabase/.env 2>/dev/null | cut -d= -f2")
+    print("\n=== STEP 9: Simpan kunci API Supabase ke file lokal (tidak dicetak) ===")
+    _, out2, _ = run(client, f"grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' {REMOTE_ROOT}/supabase/.env 2>/dev/null | cut -d= -f2-")
     keys = {}
     for line in out2.splitlines():
         if "=" in line:
             k, _, v = line.partition("=")
             keys[k.strip()] = v.strip()
     if not keys:
-        _, out3, _ = run(client, f"grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' {REMOTE_SUPABASE}/.env 2>/dev/null | cut -d= -f2")
+        _, out3, _ = run(client, f"grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' {REMOTE_SUPABASE}/.env 2>/dev/null | cut -d= -f2-")
         for line in out3.splitlines():
             if "=" in line:
                 k, _, v = line.partition("=")

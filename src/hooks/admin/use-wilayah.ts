@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { SUPABASE_KEY } from "@/integrations/supabase/client";
 
 interface WilayahItem {
   code: string;
@@ -8,7 +9,7 @@ interface WilayahItem {
 async function fetchWilayah(path: string): Promise<WilayahItem[]> {
   try {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const supabaseKey = SUPABASE_KEY;
 
     const res = await fetch(
       `${supabaseUrl}/functions/v1/wilayah-proxy?path=${encodeURIComponent(path)}`,

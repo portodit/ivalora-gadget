@@ -277,7 +277,7 @@ Langkah berikutnya:
   2. Deploy ke VPS:
      python phase2_deploy.py
 
-  3. Akses: http://103.183.74.104 atau http://ivaloragadget.com
+  3. Akses: http://210.79.190.214 atau http://ivaloragadget.com
 """)
 
 if __name__ == "__main__":
