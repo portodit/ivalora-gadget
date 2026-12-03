@@ -120,6 +120,25 @@ def main():
     env.setdefault("VPS_HOST", "210.79.190.214")
     env.setdefault("VPS_USER", "ivlr")
 
+    # Kunci API dari stack Supabase di VPS (ditulis deploy_backend.py).
+    # PUBLISHABLE_KEY dipakai kalau ada, ANON_KEY sebagai cadangan.
+    keys_file = Path(os.environ.get(
+        "VPS_KEYS_OUT",
+        os.path.join(os.environ.get("TEMP", "/tmp"), "ivalora_backend_keys.env")))
+    backend_keys = load_env_file(keys_file) if keys_file.exists() else {}
+    if backend_keys:
+        env.setdefault("VITE_SUPABASE_ANON_KEY", backend_keys.get("ANON_KEY", ""))
+        env.setdefault("VITE_SUPABASE_PUBLISHABLE_KEY",
+                       backend_keys.get("PUBLISHABLE_KEY") or backend_keys.get("ANON_KEY", ""))
+
+    # Backend production adalah Supabase self-hosted di VPS yang sama,
+    # dijangkau lewat proxy nginx /supabase/.
+    env["VITE_SUPABASE_URL"] = os.environ.get(
+        "VPS_SUPABASE_URL", "http://210.79.190.214/supabase")
+    env["VITE_UPLOAD_URL"] = os.environ.get(
+        "VPS_UPLOAD_URL", "http://210.79.190.214/upload-api")
+    env.setdefault("VITE_SUPABASE_PROJECT_ID", "mreqldvlkkedcgyxcaon")
+
     secrets = {}
     # Hanya secret yang disetujui eksplisit oleh pemilik repo.
     allowed = {"VPS_HOST", "VPS_USER", "VPS_PASS"}

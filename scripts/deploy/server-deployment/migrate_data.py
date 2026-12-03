@@ -96,18 +96,30 @@ def main():
     sftp.close()
     print(f"SQL diupload ke {REMOTE_SQL}")
 
-    print("\n=== Cek tabel target di VPS (harus kosong) ===")
+    print("\n=== Cek isi tabel target di VPS ===")
+    nonempty = []
     for t in targets:
-        _, out, _ = run(client,
+        out, _, _ = run(client,
                         f"docker exec {REMOTE_CONTAINER} psql -U postgres -d postgres -tAc "
                         f"\"select count(*) from public.{t}\" 2>&1 | head -1",
                         f"count {t}", timeout=60)
+        count = 0
+        for token in out.split():
+            if token.isdigit():
+                count = int(token)
+                break
+        print(f"  {t}: {count} baris")
+        if count:
+            nonempty.append(t)
 
-    print("\n=== Bersihkan tabel target di VPS ===")
-    run(client,
-        f"docker exec {REMOTE_CONTAINER} psql -U postgres -d postgres -tAc "
-        f"\"TRUNCATE {', '.join('public.' + t for t in targets)} CASCADE\" 2>&1 | head -3",
-        "truncate target", timeout=120)
+    if nonempty:
+        print(f"\n=== Bersihkan tabel yang berisi data: {', '.join(nonempty)} ===")
+        run(client,
+            f"docker exec {REMOTE_CONTAINER} psql -U postgres -d postgres -tAc "
+            f"\"TRUNCATE {', '.join('public.' + t for t in nonempty)} CASCADE\" 2>&1 | head -3",
+            "truncate target", timeout=120)
+    else:
+        print("\n=== Semua tabel target kosong; tidak perlu truncate. ===")
 
     print("\n=== Restore data ke VPS ===")
     run(client,

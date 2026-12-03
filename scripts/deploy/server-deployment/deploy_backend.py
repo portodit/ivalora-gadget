@@ -318,7 +318,9 @@ def main():
         "hapus dir ber-backslash sisa upload Windows", check=False)
     run(client, f"rm -rf {REMOTE_SUPABASE}/migrations && mkdir -p {REMOTE_SUPABASE}/migrations",
         "reset folder migration remote")
-    run(client, f"rm -rf {REMOTE_UPLOAD_DIR} && mkdir -p {REMOTE_UPLOAD_DIR}",
+    # Folder upload service tidak dihapus penuh supaya node_modules (yang
+    # perlu beberapa menit untuk diinstal) tetap bisa dipakai saat re-run.
+    run(client, f"mkdir -p {REMOTE_UPLOAD_DIR} && rm -f {REMOTE_UPLOAD_DIR}/server-vps-final.js",
         "reset folder upload service")
 
     print("\n=== STEP 2: Upload migration, seed & edge functions ===")
@@ -378,8 +380,18 @@ def main():
     sftp_write(sftp, f"{REMOTE_UPLOAD_DIR}/package.json",
                '{"name":"ivalora-upload-service","version":"1.0.0","private":true,'
                '"main":"server-vps-final.js","dependencies":{}}\n')
-    run(client, f"cd {REMOTE_UPLOAD_DIR} && npm install --omit=dev express@4 multer@1.4.4-lts.1 sharp@0 uuid@11",
-        "npm install upload service", timeout=600, check=True)
+    # npm install hanya perlu sekali; lewati kalau node_modules sudah ada
+    # supaya re-run tidak mengulang unduhan yang berat.
+    try:
+        sftp.stat(f"{REMOTE_UPLOAD_DIR}/node_modules")
+        has_modules = True
+    except IOError:
+        has_modules = False
+    if has_modules:
+        print("  node_modules sudah ada; lewati npm install.")
+    else:
+        run(client, f"cd {REMOTE_UPLOAD_DIR} && npm install --omit=dev express@4 multer@1.4.4-lts.1 sharp@0 uuid@11",
+            "npm install upload service", timeout=600, check=True)
     run(client, f"mkdir -p /var/www/ivalora/uploads && sudo -n chown -R ivlr:www-data /var/www/ivalora/uploads 2>/dev/null; chmod -R 775 /var/www/ivalora/uploads",
         "siapkan direktori upload")
 
@@ -408,7 +420,7 @@ def main():
     print("\n=== STEP 7: Tutup port internal dari luar ===")
     # Kong (8000) dan Postgres (54322) hanya perlu diakses lewat nginx
     # di 127.0.0.1. Kalau ufw aktif, tolak koneksi dari luar.
-    _, out, _ = sudo(client, "ufw status | head -1")
+    out, _, _ = sudo(client, "ufw status | head -1")
     if "active" in out.lower():
         for port in ("8000", "54322", "3001"):
             sudo(client, f"ufw deny {port}/tcp", f"ufw deny {port}")
@@ -425,15 +437,15 @@ def main():
     # CLI self-hosted tidak menulis file .env; kuncinya lewat
     # `supabase status -o env`. Hanya ANON_KEY yang dibutuhkan frontend —
     # SERVICE_ROLE_KEY tetap di server dan tidak pernah keluar dari VPS.
-    _, out2, _ = run(client,
+    out2, _, _ = run(client,
                       f"cd {REMOTE_ROOT} && supabase status -o env 2>/dev/null "
-                      f"| grep -E '^(ANON_KEY|PUBLISHABLE_KEY)=' | cut -d= -f2-",
+                      f"| grep -E '^(ANON_KEY|PUBLISHABLE_KEY)='",
                       quiet=True)
     keys = {}
     for line in out2.splitlines():
         if "=" in line:
             k, _, v = line.partition("=")
-            keys[k.strip()] = v.strip()
+            keys[k.strip()] = v.strip().strip('"').strip("'")
 
     key_file = os.environ.get("VPS_KEYS_OUT") or os.path.join(
         os.environ.get("TEMP", "/tmp"), "ivalora_backend_keys.env")

@@ -141,7 +141,7 @@ def main():
     deadline = time.time() + READY_TIMEOUT
     last = ""
     while time.time() < deadline:
-        _, out, _ = run(
+        out, _, _ = run(
             client,
             "docker ps --format '{{.Names}}' | sort | tr '\\n' ' '",
             "cek container",
