@@ -17,6 +17,7 @@ from ssh_client import connect as ssh_connect
 
 HOST, USER, PWD = load_vps_credentials()
 
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 REMOTE_ROOT = "/home/ivlr/ivalora"
 REMOTE_CONTAINER = "supabase_db_mreqldvlkkedcgyxcaon"
 REMOTE_SCRIPT = "/tmp/seed-admin-users.sh"
@@ -36,9 +37,9 @@ CONTAINER="{container}"
 API="{api}"
 ADMIN_PASSWORD="$ADMIN_PASSWORD"
 
-KEY=$(grep -E '^(SERVICE_ROLE_KEY|SECRET_KEY)=' "$ROOT/supabase/.env" | head -1 | cut -d= -f2- | tr -d '"'"'"' ')
+KEY=$(cd "$ROOT" && supabase status -o env 2>/dev/null | grep -E '^SERVICE_ROLE_KEY=' | head -1 | cut -d= -f2- | tr -d '"'"'"' ')
 if [ -z "$KEY" ]; then
-  echo "SERVICE_ROLE_KEY tidak ditemukan di $ROOT/supabase/.env"; exit 1
+  echo "SERVICE_ROLE_KEY tidak ditemukan via 'supabase status -o env'"; exit 1
 fi
 
 ensure_user() {{
@@ -79,8 +80,18 @@ ensure_user "{email1}" "{name1}" "{role1}"
 def main():
     admin_password = os.environ.get("ADMIN_PASSWORD")
     if not admin_password:
+        # Ambil dari .env repo (gitignored) supaya nilainya tidak pernah
+        # muncul di command line maupun transcript.
+        env_file = os.path.join(REPO_ROOT, ".env")
+        if os.path.exists(env_file):
+            for line in open(env_file, encoding="utf-8").read().splitlines():
+                key, _, value = line.partition("=")
+                if key.strip() == "ADMIN_PASSWORD":
+                    admin_password = value.strip().strip('"').strip("'")
+                    break
+    if not admin_password:
         raise SystemExit(
-            "Env ADMIN_PASSWORD wajib diisi (simpan sebagai GitHub secret, jangan di repo)."
+            "Env ADMIN_PASSWORD wajib diisi (GitHub secret atau .env lokal, jangan di repo)."
         )
 
     script = SCRIPT.format(

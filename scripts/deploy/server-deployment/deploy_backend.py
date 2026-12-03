@@ -152,17 +152,23 @@ WantedBy=multi-user.target
 """
 
 
-def run(client, cmd, desc="", timeout=180, check=False):
+def run(client, cmd, desc="", timeout=180, check=False, quiet=False):
+    """Jalankan perintah remote.
+
+    quiet=True menahan stdout/stderr dari dicetak — dipakai untuk perintah
+    yang keluarannya berisi kredensial.
+    """
     label = desc or cmd[:90]
     print(f"[CMD] {label}")
     _, stdout, stderr = client.exec_command(cmd, timeout=timeout)
     out = stdout.read().decode("utf-8", errors="replace").strip()
     err = stderr.read().decode("utf-8", errors="replace").strip()
     rc = stdout.channel.recv_exit_status()
-    if out:
-        print(out[-2500:])
-    if err:
-        print("[stderr]", err[-800:])
+    if not quiet:
+        if out:
+            print(out[-2500:])
+        if err:
+            print("[stderr]", err[-800:])
     print(f"[rc={rc}]")
     if check and rc != 0:
         raise SystemExit(f"Gagal: {label}")
@@ -233,7 +239,55 @@ def upload_supabase(sftp):
     return uploaded
 
 
+def preview():
+    """Tampilkan persis apa yang akan diubah di VPS tanpa menyentuh server."""
+    print("=" * 64)
+    print("PREVIEW - perubahan yang akan diterapkan ke VPS")
+    print(f"Target: {HOST} as {USER}")
+    print("=" * 64)
+
+    print("\n--- FILE YANG DI-UPLOAD ---")
+    print(f"  {SUPABASE_DIR}/config.toml  ->  {REMOTE_SUPABASE}/config.toml  (ditimpa)")
+    print(f"  {SUPABASE_DIR}/seed.sql     ->  {REMOTE_SUPABASE}/seed.sql")
+    for name in sorted(os.listdir(os.path.join(SUPABASE_DIR, "migrations"))):
+        print(f"  {SUPABASE_DIR}/migrations/{name}  ->  {REMOTE_SUPABASE}/migrations/{name}")
+    print(f"  scripts/deploy/server-vps-final.js  ->  {REMOTE_UPLOAD_DIR}/server-vps-final.js")
+
+    print("\n--- PERINTAH REMOTE ---")
+    for cmd in (
+        f"rm -rf {REMOTE_SUPABASE}/migrations && mkdir -p {REMOTE_SUPABASE}/migrations",
+        f"rm -rf {REMOTE_UPLOAD_DIR} && mkdir -p {REMOTE_UPLOAD_DIR}",
+        f"cd {REMOTE_ROOT} && nohup supabase start -x {EXCLUDED} > {REMOTE_LOG} 2>&1 &",
+        f"docker exec -i supabase_db_mreqldvlkkedcgyxcaon psql -U postgres -d postgres "
+        f"-v ON_ERROR_STOP=1 -f - < {REMOTE_SUPABASE}/seed.sql",
+        f"cd {REMOTE_UPLOAD_DIR} && npm install --omit=dev express@4 multer@1 sharp@0 uuid@9",
+        "mkdir -p /var/www/ivalora/uploads && chmod -R 775 /var/www/ivalora/uploads",
+        "cp /tmp/ivalora-upload.service /etc/systemd/system/ivalora-upload.service",
+        "cp /tmp/ivalora-upload.env /etc/ivalora-upload.env",
+        "chown root:root /etc/ivalora-upload.env && chmod 600 /etc/ivalora-upload.env",
+        "systemctl daemon-reload",
+        "systemctl enable ivalora-upload",
+        "systemctl restart ivalora-upload",
+        "cp /tmp/ivalora.nginx /etc/nginx/sites-available/ivalora",
+        "nginx -t",
+        "systemctl reload nginx",
+    ):
+        print(f"  $ {cmd}")
+
+    print("\n--- systemd unit: /etc/systemd/system/ivalora-upload.service ---")
+    print(SYSTEMD_UNIT)
+    print("--- /etc/ivalora-upload.env (isi disembunyikan) ---")
+    print("API_SECRET=<disembunyikan>")
+
+    print("\n--- /etc/nginx/sites-available/ivalora ---")
+    print(NGINX_CONF)
+
+
 def main():
+    if "--dry-run" in sys.argv:
+        preview()
+        return
+
     print("=" * 64)
     print("IVALORA - Provision backend di VPS")
     print(f"Target: {HOST} as {USER}")
@@ -287,7 +341,7 @@ def main():
         last = ""
         ready = False
         while time.time() < deadline:
-            _, out, _ = run(client, "docker ps --format '{{.Names}}' | sort | tr '\\n' ' '",
+            out, _, _ = run(client, "docker ps --format '{{.Names}}' | sort | tr '\\n' ' '",
                             "cek container", timeout=60)
             if out and out != last:
                 last = out
@@ -302,7 +356,7 @@ def main():
         print("  Kong + DB running. Menunggu health PostgREST/GoTrue...")
 
         for _ in range(30):
-            _, out, _ = run(client,
+            out, _, _ = run(client,
                             "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/rest/v1/ ; "
                             "curl -s -o /dev/null -w ' %{http_code}' http://127.0.0.1:8000/auth/v1/health",
                             "cek api", timeout=60)
@@ -366,19 +420,19 @@ def main():
     run(client, "curl -s -o /dev/null -w 'supabase rest HTTP %{http_code}\\n' http://127.0.0.1/supabase/rest/v1/")
     run(client, "docker ps --format '{{.Names}} | {{.Status}}'")
 
-    print("\n=== STEP 9: Simpan kunci API Supabase ke file lokal (tidak dicetak) ===")
-    _, out2, _ = run(client, f"grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' {REMOTE_ROOT}/supabase/.env 2>/dev/null | cut -d= -f2-")
+    print("\n=== STEP 9: Ambil ANON_KEY untuk secret GitHub (tidak dicetak) ===")
+    # CLI self-hosted tidak menulis file .env; kuncinya lewat
+    # `supabase status -o env`. Hanya ANON_KEY yang dibutuhkan frontend —
+    # SERVICE_ROLE_KEY tetap di server dan tidak pernah keluar dari VPS.
+    _, out2, _ = run(client,
+                      f"cd {REMOTE_ROOT} && supabase status -o env 2>/dev/null "
+                      f"| grep -E '^(ANON_KEY|PUBLISHABLE_KEY)=' | cut -d= -f2-",
+                      quiet=True)
     keys = {}
     for line in out2.splitlines():
         if "=" in line:
             k, _, v = line.partition("=")
             keys[k.strip()] = v.strip()
-    if not keys:
-        _, out3, _ = run(client, f"grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' {REMOTE_SUPABASE}/.env 2>/dev/null | cut -d= -f2-")
-        for line in out3.splitlines():
-            if "=" in line:
-                k, _, v = line.partition("=")
-                keys[k.strip()] = v.strip()
 
     key_file = os.environ.get("VPS_KEYS_OUT") or os.path.join(
         os.environ.get("TEMP", "/tmp"), "ivalora_backend_keys.env")
@@ -387,9 +441,9 @@ def main():
             for k, v in keys.items():
                 f.write(f"{k}={v}\n")
         os.chmod(key_file, 0o600)
-        print(f"  {len(keys)} kunci disimpan ke {key_file} (mode 600, tidak dicetak).")
+        print(f"  {sorted(keys)} disimpan ke {key_file} (mode 600, tidak dicetak).")
     else:
-        print("  [warn] kunci tidak ditemukan; cek manual isi .env di server.")
+        print("  [warn] kunci tidak ditemukan; cek manual `supabase status -o env`.")
 
     sftp.close()
     client.close()
