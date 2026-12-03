@@ -2,7 +2,9 @@
 
 Dijalankan sepenuhnya di VPS (curl ke API lokal + psql ke container DB),
 sehingga kunci service-role tidak pernah keluar dari server.
-Password mengikuti dokumentasi repo (admin123).
+
+Password admin diambil dari env var ADMIN_PASSWORD (GitHub secret), tidak
+di-hardcode di repo.
 """
 import io
 import os
@@ -17,12 +19,22 @@ HOST, USER, PWD = load_vps_credentials()
 
 REMOTE_ROOT = "/home/ivlr/ivalora"
 REMOTE_CONTAINER = "supabase_db_mreqldvlkkedcgyxcaon"
+REMOTE_SCRIPT = "/tmp/seed-admin-users.sh"
+REMOTE_PASS_FILE = "/tmp/admin-pass.env"
 API = "http://127.0.0.1:8000"
+
+# Email, nama, dan role memang hardcode (identitas aplikasi, bukan rahasia).
+# Password dikirim lewat env var.
+ACCOUNTS = [
+    ("bliaditdev@gmail.com", "Admin Ivalora", "super_admin"),
+    ("portodit@gmail.com", "Karyawan Eastern Park", "employee"),
+]
 
 SCRIPT = r'''set -e
 ROOT="{root}"
 CONTAINER="{container}"
 API="{api}"
+ADMIN_PASSWORD="$ADMIN_PASSWORD"
 
 KEY=$(grep -E '^(SERVICE_ROLE_KEY|SECRET_KEY)=' "$ROOT/supabase/.env" | head -1 | cut -d= -f2- | tr -d '"'"'"' ')
 if [ -z "$KEY" ]; then
@@ -30,8 +42,8 @@ if [ -z "$KEY" ]; then
 fi
 
 ensure_user() {{
-  EMAIL="$1"; NAME="$2"; ROLE="$3"; PASSWORD="$4"
-  BODY=$(printf '{{"email":"%s","password":"%s","email_confirm":true,"user_metadata":{{"full_name":"%s"}}}}' "$EMAIL" "$PASSWORD" "$NAME")
+  EMAIL="$1"; NAME="$2"; ROLE="$3"
+  BODY=$(printf '{{"email":"%s","password":"%s","email_confirm":true,"user_metadata":{{"full_name":"%s"}}}}' "$EMAIL" "$ADMIN_PASSWORD" "$NAME")
   RESP=$(curl -s -X POST "$API/auth/v1/admin/users" \
     -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
     -H "Content-Type: application/json" -d "$BODY")
@@ -45,7 +57,7 @@ ensure_user() {{
       -H "Content-Type: application/json" -d "$BODY" > /dev/null
     echo "user $EMAIL sudah ada, password direset"
   else
-    echo "user $EMAIL dibuat (id=$UID)"
+    echo "user $EMAIL dibuat"
   fi
 
   docker exec -i "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<SQL
@@ -59,21 +71,37 @@ SELECT '$UID', id, true FROM public.branches ORDER BY id LIMIT 1 ON CONFLICT DO 
 SQL
 }}
 
-ensure_user "bliaditdev@gmail.com" "Admin Ivalora" "super_admin" "admin123"
-ensure_user "portodit@gmail.com" "Karyawan Eastern Park" "employee" "admin123"
+ensure_user "{email0}" "{name0}" "{role0}"
+ensure_user "{email1}" "{name1}" "{role1}"
 '''
 
 
 def main():
-    script = SCRIPT.format(root=REMOTE_ROOT, container=REMOTE_CONTAINER, api=API)
+    admin_password = os.environ.get("ADMIN_PASSWORD")
+    if not admin_password:
+        raise SystemExit(
+            "Env ADMIN_PASSWORD wajib diisi (simpan sebagai GitHub secret, jangan di repo)."
+        )
+
+    script = SCRIPT.format(
+        root=REMOTE_ROOT, container=REMOTE_CONTAINER, api=API,
+        email0=ACCOUNTS[0][0], name0=ACCOUNTS[0][1], role0=ACCOUNTS[0][2],
+        email1=ACCOUNTS[1][0], name1=ACCOUNTS[1][1], role1=ACCOUNTS[1][2],
+    )
     client = ssh_connect(HOST, USER, PWD)
     sftp = client.open_sftp()
-    with sftp.open("/tmp/seed-admin-users.sh", "w") as f:
+    with sftp.open(REMOTE_SCRIPT, "w") as f:
         f.write(script)
+    # Password dikirim lewat file terpisah agar tidak muncul di process list.
+    with sftp.open(REMOTE_PASS_FILE, "w") as f:
+        f.write(f"ADMIN_PASSWORD='{admin_password}'\n")
     sftp.close()
+    client.exec_command(f"chmod 600 {REMOTE_PASS_FILE}")[1].channel.recv_exit_status()
 
     print("=== Menjalankan seed akun admin di VPS ===")
-    _, so, se = client.exec_command("bash /tmp/seed-admin-users.sh", timeout=300)
+    _, so, se = client.exec_command(
+        f"set -a; . {REMOTE_PASS_FILE}; set +a; bash {REMOTE_SCRIPT}; rm -f {REMOTE_PASS_FILE}",
+        timeout=300)
     out = so.read().decode("utf-8", errors="replace").strip()
     err = se.read().decode("utf-8", errors="replace").strip()
     rc = so.channel.recv_exit_status()
