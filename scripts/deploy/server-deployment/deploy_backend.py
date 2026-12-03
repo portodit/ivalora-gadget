@@ -175,9 +175,9 @@ def run(client, cmd, desc="", timeout=180, check=False, quiet=False):
     return out, err, rc
 
 
-def sudo(client, cmd, timeout=180, check=False):
+def sudo(client, cmd, desc="", timeout=180, check=False):
     """Jalankan perintah dengan sudo, password dikirim lewat stdin channel."""
-    label = cmd[:90]
+    label = desc or cmd[:90]
     print(f"[CMD] sudo {label}")
     stdin, stdout, stderr = client.exec_command(
         f"sudo -S -p '' {cmd}", timeout=timeout
@@ -378,7 +378,7 @@ def main():
     sftp_write(sftp, f"{REMOTE_UPLOAD_DIR}/package.json",
                '{"name":"ivalora-upload-service","version":"1.0.0","private":true,'
                '"main":"server-vps-final.js","dependencies":{}}\n')
-    run(client, f"cd {REMOTE_UPLOAD_DIR} && npm install --omit=dev express@4 multer@1 sharp@0 uuid@9",
+    run(client, f"cd {REMOTE_UPLOAD_DIR} && npm install --omit=dev express@4 multer@1.4.4-lts.1 sharp@0 uuid@11",
         "npm install upload service", timeout=600, check=True)
     run(client, f"mkdir -p /var/www/ivalora/uploads && sudo -n chown -R ivlr:www-data /var/www/ivalora/uploads 2>/dev/null; chmod -R 775 /var/www/ivalora/uploads",
         "siapkan direktori upload")
@@ -388,8 +388,9 @@ def main():
     # Secret disimpan terpisah dari unit file, hanya root yang bisa baca.
     sftp_write(sftp, "/tmp/ivalora-upload.env", f"API_SECRET={api_secret}\n")
     sudo(client, "cp /tmp/ivalora-upload.service /etc/systemd/system/ivalora-upload.service")
-    sudo(client, "cp /tmp/ivalora-upload.env /etc/ivalora-upload.env")
-    sudo(client, "chown root:root /etc/ivalora-upload.env && chmod 600 /etc/ivalora-upload.env")
+    # install -m/-o/-g membuat file sekaligus dengan mode & kepemilikan yang
+    # benar; chmod terpisah kadang gagal di /etc karena filesystem.
+    sudo(client, "install -m 600 -o root -g root /tmp/ivalora-upload.env /etc/ivalora-upload.env")
     sudo(client, "systemctl daemon-reload")
     sudo(client, "systemctl enable ivalora-upload", "enable upload service")
     sudo(client, "systemctl restart ivalora-upload", "start upload service")
