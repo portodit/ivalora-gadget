@@ -2977,7 +2977,7 @@ export default function POSPage() {
 
         if (isUpgrade && paymentMode === "online") {
           const dokuPayload = { transaction_code: code, amount: netPayment, customer_phone: guestPhone, customer_email: guestEmail || undefined, items: cart.map(c => ({ name: c.label, price: c.final_price, quantity: 1 })) };
-          const dokuRes = await fetch("https://lhizerdgzshgmbygqugu.supabase.co/functions/v1/doku-create-checkout", {
+          const dokuRes = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/doku-create-checkout`, {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}` },
             body: JSON.stringify(dokuPayload),

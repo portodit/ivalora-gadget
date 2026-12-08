@@ -12,8 +12,9 @@ export default function PengaturanPage() {
   const handleExportDatabase = async () => {
     setExporting(true);
     try {
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const url = `https://${projectId}.supabase.co/functions/v1/export-database`;
+      // Stack self-hosted: edge function dilayani lewat base URL yang sama
+      // dengan PostgREST/GoTrue (proxy nginx /supabase/ di VPS).
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/export-database`;
       const res = await fetch(url);
       if (!res.ok) throw new Error("Export gagal");
       const blob = await res.blob();
