@@ -46,6 +46,9 @@ scripts/local-stack/data/*.generated.sql
 # File Excel sumber seeder stok (binary, besar, ambil dari Downloads)
 scripts/local-stack/data/*.xlsx
 
+# Audit SSH lokal (known_hosts yang dipin, jangan di-commit)
+.vps-audit/
+
 # Runtime / OS
 .DS_Store
 Thumbs.db
