@@ -28,6 +28,8 @@ import {
   Truck,
   PackageCheck,
   RefreshCcw,
+  Coins,
+  SlidersHorizontal,
 } from "lucide-react";
 import logoHorizontal from "@/assets/logo-horizontal.png";
 import logoIcon from "@/assets/logo-icon.svg";
@@ -60,6 +62,7 @@ const superAdminNavItems: NavItem[] = [
     icon: Package,
     children: [
       { title: "Master Produk", url: "/admin/master-produk", icon: Database },
+      { title: "Harga Produk", url: "/admin/harga-produk", icon: Coins },
       { title: "Stok Produk", url: "/admin/stok-produk", icon: Barcode },
       { title: "Stok Opname", url: "/admin/stok-opname", icon: ClipboardList },
       { title: "Kelola Bonus", url: "/admin/katalog/bonus", icon: Gift },
@@ -79,7 +82,8 @@ const superAdminNavItems: NavItem[] = [
       { title: "Faktur", url: "/admin/penjualan/faktur", icon: FileText },
       { title: "Kanal Pembayaran", url: "/admin/penjualan/kanal-pembayaran", icon: CreditCard },
       { title: "Verifikasi Unit Masuk", url: "/admin/verifikasi-unit-masuk", icon: PackageCheck },
-      { title: "Trade-In", url: "/admin/tukar-tukar", icon: RefreshCcw },
+      { title: "Trade-In", url: "/admin/trade-in", icon: RefreshCcw },
+      { title: "Aturan Trade-In", url: "/admin/pengaturan-trade-in", icon: SlidersHorizontal },
       { title: "Ulasan", url: "/admin/ulasan", icon: MessageSquareText },
     ],
   },
@@ -102,6 +106,7 @@ const adminBranchNavItems: NavItem[] = [
     icon: Package,
     children: [
       { title: "Master Produk", url: "/admin/master-produk", icon: Database },
+      { title: "Harga Produk", url: "/admin/harga-produk", icon: Coins },
       { title: "Stok Produk", url: "/admin/stok-produk", icon: Barcode },
       { title: "Stok Opname", url: "/admin/stok-opname", icon: ClipboardList },
     ],
@@ -115,7 +120,8 @@ const adminBranchNavItems: NavItem[] = [
       { title: "Faktur", url: "/admin/penjualan/faktur", icon: FileText },
       { title: "Kanal Pembayaran", url: "/admin/penjualan/kanal-pembayaran", icon: CreditCard },
       { title: "Verifikasi Unit Masuk", url: "/admin/verifikasi-unit-masuk", icon: PackageCheck },
-      { title: "Trade-In", url: "/admin/tukar-tukar", icon: RefreshCcw },
+      { title: "Trade-In", url: "/admin/trade-in", icon: RefreshCcw },
+      { title: "Aturan Trade-In", url: "/admin/pengaturan-trade-in", icon: SlidersHorizontal },
     ],
   },
   { title: "Laporan & Analitika", url: "/admin/laporan", icon: BarChart3 },

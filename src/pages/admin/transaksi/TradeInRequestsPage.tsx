@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ import {
   MessageCircle,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Smartphone,
 } from "lucide-react";
 
@@ -95,7 +97,39 @@ interface RequestRow {
   finding_count: number;
   status: TradeInRequestStatus;
   created_at: string;
+  estimate_status: string | null;
+  estimate_amount: number | null;
+  estimate_range_low: number | null;
+  estimate_range_high: number | null;
+  physical_grade: string | null;
+  battery_is_original: boolean | null;
+  has_original_charger: boolean | null;
+  warranty_active: boolean | null;
+  bought_at_ivalora: boolean | null;
+  device_turns_on: boolean | null;
 }
+
+/** Format rupiah untuk estimasi harga trade-in. */
+function rupiah(value: number | null | undefined) {
+  if (value === null || value === undefined) return "—";
+  return `Rp ${Math.round(value).toLocaleString("id-ID")}`;
+}
+
+/** Label status unit dari form trade-in (bukan garansi unit yang kami jual). */
+const TRADE_IN_TYPE_LABELS: Record<string, string> = {
+  id: "Resmi Indonesia",
+  bc: "Resmi Bea Cukai",
+  inter: "Inter / lainnya",
+};
+
+/** Label grade fisik A-E. */
+const GRADE_LABELS: Record<string, string> = {
+  A: "A — Mulus / No Minus",
+  B: "B — Bekas Ringan",
+  C: "C — Bekas Normal",
+  D: "D — Bekas Berat",
+  E: "E — Rusak / Crack",
+};
 
 /** Label tujuan trade-in untuk ditampilkan di tabel & detail. */
 const PURPOSE_LABELS: Record<string, string> = {
@@ -110,6 +144,7 @@ const ALL_ITEMS = [
 ];
 
 export default function TradeInRequestsPage() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>("all");
@@ -177,14 +212,20 @@ export default function TradeInRequestsPage() {
               menghubungi customer lewat WhatsApp untuk menjadwalkan pengecekan.
             </p>
           </div>
-          <Button variant="outline" onClick={load} disabled={loading} className="gap-2">
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-            Muat ulang
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => navigate("/admin/pengaturan-trade-in")} className="gap-2">
+              <SlidersHorizontal className="h-4 w-4" />
+              Aturan Trade-In
+            </Button>
+            <Button variant="outline" onClick={load} disabled={loading} className="gap-2">
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              Muat ulang
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -223,6 +264,7 @@ export default function TradeInRequestsPage() {
                 <th className="px-4 py-3 font-medium">Unit</th>
                 <th className="px-4 py-3 font-medium">Tujuan</th>
                 <th className="px-4 py-3 font-medium">Kondisi</th>
+                <th className="px-4 py-3 font-medium">Estimasi harga</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Dikirim</th>
                 <th className="px-4 py-3" />
@@ -231,14 +273,14 @@ export default function TradeInRequestsPage() {
             <tbody className="divide-y divide-border">
               {loading && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               )}
               {!loading && visible.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
                     Belum ada permintaan Trade-In.
                   </td>
                 </tr>
@@ -251,11 +293,11 @@ export default function TradeInRequestsPage() {
                       <p className="text-xs text-muted-foreground">
                         {row.customer_phone}
                       </p>
-                    </td>
-                    <td className="px-4 py-3">
+                    </td>                    <td className="px-4 py-3">
                       <p className="font-medium">{row.model}</p>
                       <p className="text-xs text-muted-foreground">
-                        {row.warranty_type ?? "-"}
+                        {TRADE_IN_TYPE_LABELS[row.warranty_type ?? ""] ??
+                          row.warranty_type ?? "-"}
                         {row.battery_health ? ` · Baterai ${row.battery_health}%` : ""}
                       </p>
                     </td>
@@ -272,6 +314,22 @@ export default function TradeInRequestsPage() {
                         <span className="rounded-full border border-success/30 bg-success-bg px-2 py-0.5 text-xs font-medium text-success">
                           No Minus
                         </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {row.estimate_amount ? (
+                        <>
+                          <p className="font-medium">
+                            {rupiah(row.estimate_amount)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {row.estimate_status}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          {row.estimate_status ?? "-"}
+                        </p>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -328,7 +386,13 @@ export default function TradeInRequestsPage() {
                   label="Tujuan"
                   value={PURPOSE_LABELS[detail.purpose ?? ""] ?? "-"}
                 />
-                <Detail label="Tipe" value={detail.warranty_type ?? "-"} />
+                <Detail
+                  label="Status unit"
+                  value={
+                    TRADE_IN_TYPE_LABELS[detail.warranty_type ?? ""] ??
+                    detail.warranty_type ?? "-"
+                  }
+                />
                 <Detail
                   label="Kesehatan baterai"
                   value={
@@ -343,6 +407,68 @@ export default function TradeInRequestsPage() {
                       : detail.has_original_box
                         ? "Ya"
                         : "Tidak"
+                  }
+                />
+                <Detail
+                  label="Charger original"
+                  value={
+                    detail.has_original_charger === null
+                      ? "-"
+                      : detail.has_original_charger
+                        ? "Ya"
+                        : "Tidak"
+                  }
+                />
+                <Detail
+                  label="Garansi masih aktif"
+                  value={
+                    detail.warranty_active === null
+                      ? "-"
+                      : detail.warranty_active
+                        ? "Ya"
+                        : "Tidak"
+                  }
+                />
+                <Detail
+                  label="Baterai original"
+                  value={
+                    detail.battery_is_original === null
+                      ? "-"
+                      : detail.battery_is_original
+                        ? "Ya"
+                        : "Tidak"
+                  }
+                />
+                <Detail
+                  label="Unit menyala normal"
+                  value={
+                    detail.device_turns_on === null
+                      ? "-"
+                      : detail.device_turns_on
+                        ? "Ya"
+                        : "Tidak"
+                  }
+                />
+                <Detail
+                  label="Grade fisik"
+                  value={GRADE_LABELS[detail.physical_grade ?? ""] ?? "-"}
+                />
+                <Detail
+                  label="Dulu dibeli di Ivalora"
+                  value={
+                    detail.bought_at_ivalora === null
+                      ? "-"
+                      : detail.bought_at_ivalora
+                        ? "Ya"
+                        : "Tidak"
+                  }
+                />
+                <Detail
+                  label="Estimasi harga"
+                  value={
+                    detail.estimate_amount
+                      ? `${rupiah(detail.estimate_amount)} (${detail.estimate_status})`
+                      : (detail.estimate_status ?? "-")
                   }
                 />
                 <Detail

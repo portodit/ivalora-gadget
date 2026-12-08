@@ -38,27 +38,25 @@ export const TRADE_IN_PRODUCTS = [
 export const TRADE_IN_WARRANTY_TYPES = [
   { value: "id", label: "Resmi Indonesia" },
   { value: "bc", label: "Resmi Bea Cukai" },
+  { value: "inter", label: "Inter / lainnya" },
 ] as const;
 
-export const TRADE_IN_MODELS = [
-  "iPhone 11 64GB Green",
-  "iPhone 11 128GB Black",
-  "iPhone 12 128GB Blue",
-  "iPhone 13 128GB Midnight",
-  "iPhone 13 Pro 256GB Graphite",
-  "iPhone 14 128GB Purple",
-  "iPhone 14 Pro 256GB Deep Purple",
-  "iPhone 15 128GB Black",
-  "iPhone 15 Pro Max 256GB Natural Titanium",
-  "iPhone 16 Pro 256GB Black Titanium",
-  "iPhone SE 3rd Gen 64GB Midnight",
-  "iPhone 8 64GB Space Gray",
-];
+/**
+ * Grade fisik unit, mengikuti sheet 'Fisik dan Kelengkapan' pada
+ * Simulator_Trade_In_Ivalora-3.xlsx.
+ */
+export const TRADE_IN_PHYSICAL_GRADES = [
+  { value: "A", label: "Mulus / No Minus", desc: "Tidak ada lecet sama sekali." },
+  { value: "B", label: "Bekas Ringan", desc: "Sekitar 1 titik lecet." },
+  { value: "C", label: "Bekas Normal", desc: "2 sampai 5 titik lecet." },
+  { value: "D", label: "Bekas Berat", desc: "Lebih dari 5 titik lecet." },
+  { value: "E", label: "Rusak / Crack", desc: "Ada retak atau kerusakan fisik berat." },
+] as const;
 
 export const TRADE_IN_STEPS = [
   { key: "unit", title: "Data unit" },
   { key: "screen", title: "Layar dan bodi" },
-  { key: "sensor", title: "Sensor dan kamera" },
+  { key: "sensor", title: "Sensor, kamera, dan sistem" },
   { key: "audio", title: "Suara dan konektivitas" },
 ] as const;
 
@@ -276,9 +274,19 @@ export const TRADE_IN_SENSOR_ITEMS: TradeInItem[] = [
     { value: "bad", label: "Bermasalah" },
   ),
   item(
-    "cam",
-    "Kamera",
-    "Tes kamera depan dan belakang, semua lensa, foto, video, dan fokus.",
+    "camfront",
+    "Kamera depan",
+    "Tes kamera depan: foto, video, zoom, dan fokus. Lihat ke cermin saat membuka aplikasi Kamera.",
+    "body",
+    { value: "blur", label: "Blur atau tidak bisa fokus" },
+    { value: "fungus", label: "Jamur atau bekas laser di lensa" },
+    { value: "shake", label: "Gambar bergetar" },
+    { value: "bad", label: "Tidak menyala atau lensa pecah" },
+  ),
+  item(
+    "camback",
+    "Kamera belakang",
+    "Tes semua kamera belakang: wide, ultra wide, dan tele. Ambil foto dekat lalu zoom untuk cek fokus.",
     "body",
     { value: "blur", label: "Blur atau tidak bisa fokus" },
     { value: "fungus", label: "Jamur atau bekas laser di lensa" },
@@ -293,13 +301,43 @@ export const TRADE_IN_SENSOR_ITEMS: TradeInItem[] = [
     { value: "dim", label: "Menyala, tapi terang tidak bisa diatur" },
     { value: "bad", label: "Tidak mau menyala" },
   ),
+  item(
+    "part",
+    "Part original Apple",
+    "Cek bagian yang biasa diganti: layar, baterai, kamera, dan Taptic. Apakah semuanya masih bawaan Apple?",
+    "body",
+    { value: "bad", label: "Ada yang sudah diganti (non-original)" },
+  ),
+  item(
+    "modem",
+    "Firmware modem",
+    "Buka Pengaturan > Umum > About. Kalau baris modem kosong atau pernah di-flash, firmware bisa bukan original.",
+    "body",
+    { value: "bad", label: "Pernah di-repair atau di-upgrade" },
+  ),
+  item(
+    "panic",
+    "Log panic",
+    "Buka Pengaturan > Privasi & Keamanan > Analitik > Analytics Data. Banyak panic log berarti iPhone pernah restart sendiri.",
+    "body",
+    { value: "some", label: "Ada beberapa" },
+    { value: "many", label: "Banyak" },
+  ),
 ];
 
 export const TRADE_IN_AUDIO_ITEMS: TradeInItem[] = [
   item(
-    "spk",
-    "Speaker",
-    "Putar musik atau video dan dengarkan di volume sedang.",
+    "spktop",
+    "Speaker atas",
+    "Putar musik atau video, dengarkan di volume sedang. Suara dari lubang atas.",
+    "bot",
+    { value: "lo", label: "Pecah atau kecil" },
+    { value: "bad", label: "Mati" },
+  ),
+  item(
+    "spkbot",
+    "Speaker bawah",
+    "Putar musik atau video, dengarkan di volume sedang. Suara dari lubang bawah.",
     "bot",
     { value: "lo", label: "Pecah atau kecil" },
     { value: "bad", label: "Mati" },
@@ -361,4 +399,63 @@ export function findOption(
   const found = source.find((entry) => entry.id === id);
   if (!found) return undefined;
   return found.options.find((o) => o.value === value);
+}
+
+/**
+ * Pemetaan id pertanyaan di form ke titik QC di sheet 'Pemetaan QC' Excel
+ * (Simulator_Trade_In_Ivalora-3.xlsx). Satu pertanyaan bisa menyumbang ke
+ * beberapa titik, dan beberapa titik bisa datang dari satu pertanyaan.
+ */
+export const QC_KEYS_BY_ITEM: Record<string, string[]> = {
+  k: ["lcd"],
+  f: ["lcd"],
+  t: ["buttons"],
+  p: ["charging"],
+  s: ["sim"],
+  faceid: ["face_id"],
+  prox: ["proximity"],
+  tt: ["truetone"],
+  gyro: ["gyroscope"],
+  lidar: ["lidar"],
+  camfront: ["camera_front"],
+  camback: ["camera_back"],
+  flash: ["flash"],
+  part: ["original_part"],
+  modem: ["firmware_modem"],
+  panic: ["panic_log"],
+  spktop: ["speaker_top"],
+  spkbot: ["speaker_bottom"],
+  mic: ["mic"],
+  vib: ["vibrate"],
+  nfc: ["nfc"],
+  wifi: ["wifi_bt"],
+};
+
+/** Titik QC yang berasal dari data unit, bukan dari daftar pertanyaan. */
+export const QC_KEYS_FROM_UNIT = {
+  appleId: "apple_id",
+  imei: "imei",
+} as const;
+
+/**
+ * Susun peta titik QC -> gagal/tidak. `true` berarti titik itu bermasalah.
+ * Nilai selain "ok" (dan "Normal") dianggap gagal, jadi multi-select
+ * "Fungsi layar" cukup dicek isinya.
+ */
+export function buildQcFlags(
+  answers: Record<string, string | string[]>,
+  unitFlags: { appleId?: boolean; imei?: boolean } = {},
+) {
+  const flags: Record<string, boolean> = {};
+  Object.entries(QC_KEYS_BY_ITEM).forEach(([itemId, qcKeys]) => {
+    const value = answers[itemId];
+    const selected = Array.isArray(value) ? value : value ? [value] : [];
+    const gagal = selected.some((v) => v !== "ok");
+    qcKeys.forEach((key) => {
+      flags[key] = flags[key] || gagal;
+    });
+  });
+  if (unitFlags.appleId) flags[QC_KEYS_FROM_UNIT.appleId] = true;
+  if (unitFlags.imei) flags[QC_KEYS_FROM_UNIT.imei] = true;
+  return flags;
 }

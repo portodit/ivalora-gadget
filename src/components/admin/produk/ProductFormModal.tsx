@@ -38,6 +38,10 @@ import {
   WARRANTY_LABELS_LONG,
 } from "@/lib/admin/produk/master-products";
 import type { WarrantyLabel } from "@/components/admin/produk/WarrantyLabelModal";
+import {
+  hapusHargaYatim,
+  sinkronHargaDariProduk,
+} from "@/lib/admin/produk/harga-produk-sync";
 
 const schema = z.object({
   category: z.enum(["iphone", "ipad", "accessory", "macbook", "watch", "airpods"] as const),
@@ -195,6 +199,20 @@ export function ProductFormModal({ open, onClose, onSuccess, editProduct, isUsed
           .update(updatePayload)
           .eq("id", editProduct.id);
         if (error) throw error;
+        if (category === "iphone") {
+          if (editProduct.series !== data.series || editProduct.storage_gb !== storage_gb) {
+            await hapusHargaYatim({
+              series: editProduct.series,
+              storageGb: editProduct.storage_gb,
+              warrantyType: editProduct.warranty_type,
+            });
+          }
+          await sinkronHargaDariProduk({
+            series: data.series,
+            storageGb: storage_gb,
+            warrantyType: warranty_type,
+          });
+        }
         toast({ title: "Produk berhasil diperbarui" });
       } else {
         const insertPayload = {
@@ -214,6 +232,13 @@ export function ProductFormModal({ open, onClose, onSuccess, editProduct, isUsed
           throw error;
         }
         toast({ title: "Produk berhasil ditambahkan" });
+        if (category === "iphone") {
+          await sinkronHargaDariProduk({
+            series: data.series,
+            storageGb: storage_gb,
+            warrantyType: warranty_type,
+          });
+        }
       }
       onSuccess();
       onClose();

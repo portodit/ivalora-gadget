@@ -41,6 +41,8 @@ import DashboardPage from "./pages/admin/DashboardPage";
 import ProfilPage from "./pages/admin/ProfilPage";
 import PengaturanPage from "./pages/admin/PengaturanPage";
 import MasterProductsPage from "./pages/admin/produk/MasterProductsPage";
+import HargaProdukPage from "./pages/admin/produk/HargaProdukPage";
+import PengaturanTradeInPage from "./pages/admin/produk/PengaturanTradeInPage";
 import StockProductsPage from "./pages/admin/produk/StockProductsPage";
 import AksesorisDetailPage from "./pages/admin/produk/AksesorisDetailPage";
 import TambahStokPage from "./pages/admin/produk/TambahStokPage";
@@ -115,6 +117,7 @@ const App = () => (
             {/* ── Protected dashboard routes (/admin/...) ────── */}
             <Route path="/admin/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
             <Route path="/admin/master-produk" element={<ProtectedRoute><MasterProductsPage /></ProtectedRoute>} />
+            <Route path="/admin/harga-produk" element={<ProtectedRoute><HargaProdukPage /></ProtectedRoute>} />
             {/* Redirect URL lama ke URL baru */}
             <Route path="/admin/stok-imei" element={<Navigate to="/admin/stok-produk" replace />} />
             <Route path="/admin/stok-imei/tambah" element={<Navigate to="/admin/stok-produk/tambah" replace />} />
@@ -144,7 +147,9 @@ const App = () => (
             <Route path="/admin/cabang" element={<ProtectedRoute requireRole="super_admin"><ManajemenCabangPage /></ProtectedRoute>} />
             <Route path="/admin/pos" element={<ProtectedRoute><POSPage /></ProtectedRoute>} />
             <Route path="/admin/verifikasi-unit-masuk" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><VerifikasiUnitMasukPage /></ProtectedRoute>} />
-            <Route path="/admin/tukar-tukar" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><TradeInRequestsPage /></ProtectedRoute>} />
+            <Route path="/admin/trade-in" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><TradeInRequestsPage /></ProtectedRoute>} />
+            <Route path="/admin/tukar-tukar" element={<Navigate to="/admin/trade-in" replace />} />
+            <Route path="/admin/pengaturan-trade-in" element={<ProtectedRoute allowRoles={["super_admin", "admin_branch"]}><PengaturanTradeInPage /></ProtectedRoute>} />
             <Route path="/admin/transaksi" element={<ProtectedRoute><RiwayatTransaksiPage /></ProtectedRoute>} />
             <Route path="/admin/transaksi/:id" element={<ProtectedRoute><TransaksiDetailPage /></ProtectedRoute>} />
             <Route path="/admin/transaksi/:id/invoice" element={<ProtectedRoute><InvoicePage /></ProtectedRoute>} />

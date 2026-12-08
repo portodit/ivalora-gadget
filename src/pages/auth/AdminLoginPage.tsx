@@ -208,6 +208,9 @@ export default function AdminLoginPage() {
       });
       if (fnError) throw fnError;
       if (fnData?.error) throw new Error(fnData.error);
+      // Email gagal terkirim (semua profil SMTP habis/error). Kode OTP tetap
+      // berlaku dan di mode dev tetap ditampilkan, jadi user tidak terkunci.
+      if (fnData?.warning) setOtpError(fnData.warning);
       setResendCooldown(60);
       await loadLocalOtp();
     } catch (err: any) {

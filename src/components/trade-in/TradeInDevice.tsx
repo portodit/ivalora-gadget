@@ -24,7 +24,9 @@ export function TradeInDevice({
   const t = group === "t" ? value : "ok";
   const p = group === "p" ? value : "ok";
   const f = group === "f" ? value : "";
-  const i = group ? group : "";
+  // Kamera depan dan belakang memakai satu adegan yang sama.
+  const scene = group === "camfront" || group === "camback" ? "cam" : group;
+  const i = scene ? scene : "";
   return (
 <svg className="ti-ph" viewBox="0 0 240 500" data-g={group} data-v={value} data-k={k} data-f={f} data-t={t} data-p={p} data-i={i} data-m={model} data-pro={pro ? 1 : 0} data-focus={focus} role="img" aria-label="Ilustrasi iPhone yang berubah sesuai kondisi yang dipilih">
 <defs><clipPath id="ti-sc"><rect x="24" y="16" width="192" height="468" rx="34"/></clipPath>
@@ -66,9 +68,9 @@ export function TradeInDevice({
 <g className="ti-cb"><rect x="24" y="16" width="192" height="468" fill="#000"/><path d="M120 200L112 232L130 252L116 280M112 232L90 238" stroke="#f87171" strokeWidth="2" fill="none"/><text x="120" y="320" textAnchor="middle" fontSize="11" fill="#f87171">Kamera tidak bisa dibuka</text></g></g>
 <g className="ti-u ti-u-fid"><use href="#ti-wpg"/><rect x="110" y="64" width="20" height="16" rx="3" fill="#fff"/><path d="M114 64v-5a6 6 0 0 1 12 0v5" stroke="#fff" strokeWidth="2" fill="none"/>
 <g className="ti-fc"><path className="ti-cn" d="M82 160v-18q0-8 8-8h18M158 160v-18q0-8-8-8h-18M82 240v18q0 8 8 8h18M158 240v18q0 8-8 8h-18"/><path d="M104 185v8M136 185v8M120 190v14h-5M106 222q14 10 28 0" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" fill="none"/><rect className="ti-scn" x="86" y="160" width="68" height="3" rx="1.5" fill="#4ade80"/></g>
-<text className="ti-vk" x="120" y="300" textAnchor="middle" fontSize="12" fill="#4ade80">Terbuka</text><text className="ti-vb" x="120" y="300" textAnchor="middle" fontSize="12" fill="#f87171">Face ID gagal atau tidak tersedia</text></g>
+<text className="ti-vk" x="120" y="300" textAnchor="middle" fontSize="12" fill="#4ade80">Terbuka</text><text className="ti-vb" x="120" y="292" textAnchor="middle" fontSize="11" fill="#f87171">Face ID gagal atau<tspan x="120" dy="14">tidak tersedia</tspan></text></g>
 <g className="ti-u ti-u-px"><use href="#ti-wpg"/><circle cx="120" cy="120" r="28" fill="#444"/><text x="120" y="180" textAnchor="middle" fontSize="20" fontWeight="600" fill="#fff">Budi</text><text x="120" y="198" textAnchor="middle" fontSize="11" fill="#fff" opacity=".7">Menelepon...</text><circle cx="120" cy="430" r="24" fill="#ef4444"/>
-<text className="ti-vb" x="120" y="300" textAnchor="middle" fontSize="11" fill="#f87171">Layar tidak mati saat didekatkan</text><rect className="ti-dm" x="24" y="16" width="192" height="468" fill="#000"/></g>
+<text className="ti-vb" x="120" y="292" textAnchor="middle" fontSize="11" fill="#f87171">Layar tidak mati<tspan x="120" dy="14">saat didekatkan</tspan></text><rect className="ti-dm" x="24" y="16" width="192" height="468" fill="#000"/></g>
 <g className="ti-u ti-u-bt"><g className="ti-a"><rect x="34" y="190" width="10" height="100" rx="5" fill="#fff" opacity=".3"/><rect x="34" y="230" width="10" height="60" rx="5" fill="#fff"/></g>
 <g className="ti-a ti-a2"><rect x="40" y="410" width="160" height="46" rx="23" fill="#fff" opacity=".2"/><circle cx="63" cy="433" r="18" fill="#ef4444"/><text x="130" y="437" textAnchor="middle" fontSize="9" fill="#fff">geser untuk mematikan</text></g>
 <g className="ti-a ti-a3"><rect x="70" y="60" width="100" height="32" rx="16" fill="#000" stroke="#fff" strokeOpacity=".3"/><circle cx="90" cy="76" r="9" fill="#fb923c"/><text x="132" y="80" textAnchor="middle" fontSize="11" fill="#fff">Senyap</text></g></g>

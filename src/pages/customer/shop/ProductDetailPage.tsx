@@ -152,6 +152,24 @@ function storageLabel(gb: number) {
   return gb >= 1024 ? `${gb / 1024} TB` : `${gb} GB`;
 }
 
+// RLS hanya mengizinkan user terautentikasi membaca master_products, sehingga
+// embed master_products(*) pada katalog publik selalu null. Susun objek pengganti
+// dari kolom denormalisasi di catalog_products supaya halaman tetap ter-render.
+function masterFromCatalog(row: Record<string, any>): MasterProduct {
+  return {
+    id: row.product_id,
+    series: row.catalog_series ?? "",
+    storage_gb: 0,
+    color: "",
+    category: "iphone",
+    warranty_type: row.catalog_warranty_type ?? "",
+  };
+}
+
+function withMasterData(row: Record<string, any>): any {
+  return { ...row, master_products: row.master_products ?? masterFromCatalog(row) };
+}
+
 function SpecRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (value === null || value === undefined) return null;
   return (
@@ -312,6 +330,8 @@ export default function ProductDetailPage() {
   const [allMasterProducts, setAllMasterProducts] = useState<MasterProduct[]>([]);
   // Distribution photos (per distribusi × warna)
   const [distPhotos, setDistPhotos] = useState<DistPhoto[]>([]);
+  // false saat master_products tidak terbaca (pengunjung tanpa login)
+  const [hasMasterDetail, setHasMasterDetail] = useState(true);
 
   useEffect(() => {
     async function fetchData() {
@@ -325,6 +345,9 @@ export default function ProductDetailPage() {
 
       if (!data) { setNotFound(true); setLoading(false); return; }
 
+      const row = withMasterData(data);
+      setHasMasterDetail(!!data.master_products);
+
       // Fetch distribution photos for this catalog product
       const { data: dpData } = await db.from("catalog_distribution_photos")
         .select("*")
@@ -334,13 +357,13 @@ export default function ProductDetailPage() {
 
       const rawBonus = data.bonus_items;
       const bonusItems: BonusItem[] = Array.isArray(rawBonus) ? rawBonus : [];
-      const mainCatalog: CatalogProduct = { ...data, bonus_items: bonusItems };
+      const mainCatalog: CatalogProduct = { ...row, bonus_items: bonusItems };
       setCatalog(mainCatalog);
       setActiveImg(data.thumbnail_url);
       // Initial selections will be overridden after stock loads to prefer in-stock variant
-      const initialColor = data.master_products.color;
-      const initialStorage = data.master_products.storage_gb;
-      const initialWt = data.master_products.warranty_type;
+      const initialColor = row.master_products.color;
+      const initialStorage = row.master_products.storage_gb;
+      const initialWt = row.master_products.warranty_type;
       setSelectedColor(initialColor);
       setSelectedStorage(initialStorage);
       setSelectedWarrantyType(initialWt);
@@ -350,9 +373,9 @@ export default function ProductDetailPage() {
         .select("*, master_products(*)")
         .eq("catalog_status", "published");
 
-      const series = data.master_products.series;
-      const wt = data.master_products.warranty_type;
-      const allForSeries = (allCatalogs ?? []).filter((c: CatalogProduct) =>
+      const series = row.master_products.series;
+      const wt = row.master_products.warranty_type;
+      const allForSeries = (allCatalogs ?? []).map(withMasterData).filter((c: CatalogProduct) =>
         c.master_products?.series === series
       ).map((c: CatalogProduct) => ({
         ...c,
@@ -475,16 +498,18 @@ export default function ProductDetailPage() {
 
   // Derive all available colors and storages from master_products for this warranty type
   const allColors = useMemo(() => {
+    if (!hasMasterDetail) return [];
     const mastersForWt = allMasterProducts.filter(m => m.warranty_type === selectedWarrantyType);
     if (mastersForWt.length === 0) return Array.from(new Set(currentSiblings.map(s => s.master_products.color)));
     return Array.from(new Set(mastersForWt.map(m => m.color)));
-  }, [allMasterProducts, selectedWarrantyType, currentSiblings]);
+  }, [allMasterProducts, selectedWarrantyType, currentSiblings, hasMasterDetail]);
 
   const allStorages = useMemo(() => {
+    if (!hasMasterDetail) return [];
     const mastersForWt = allMasterProducts.filter(m => m.warranty_type === selectedWarrantyType);
     if (mastersForWt.length === 0) return Array.from(new Set(currentSiblings.map(s => s.master_products.storage_gb))).sort((a, b) => a - b);
     return Array.from(new Set(mastersForWt.map(m => m.storage_gb))).sort((a, b) => a - b);
-  }, [allMasterProducts, selectedWarrantyType, currentSiblings]);
+  }, [allMasterProducts, selectedWarrantyType, currentSiblings, hasMasterDetail]);
 
   // Find the catalog matching current selected color + storage
   const activeCatalog = useMemo(() => {
@@ -750,7 +775,7 @@ export default function ProductDetailPage() {
     { label: "Stok", value: outOfStock ? "Habis" : String(activeUnits.length) },
     { label: "Kondisi", value: activeCatalog.spec_condition || "Bekas" },
     { label: "Merek", value: activeCatalog.spec_brand || "iPhone Apple" },
-    { label: "Kapasitas Penyimpanan", value: storageLabel(master.storage_gb) },
+    ...(hasMasterDetail ? [{ label: "Kapasitas Penyimpanan", value: storageLabel(master.storage_gb) }] : []),
     { label: "Jenis Garansi", value: WARRANTY_LABELS[master.warranty_type] || master.warranty_type },
     { label: "Produk Custom", value: activeCatalog.spec_custom_product || "Tidak" },
     { label: "Build-in Battery", value: activeCatalog.spec_built_in_battery || "Ya" },
@@ -898,7 +923,8 @@ export default function ProductDetailPage() {
                   const restockMsg = (() => {
                     const hour = new Date().getHours();
                     const greeting = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
-                    return `${greeting} Admin Ivalora Gadget\n\nSaya ingin bertanya kapan restock untuk:\n\n*${activeCatalog.display_name}*\nWarna: ${master.color}\nKapasitas: ${storageLabel(master.storage_gb)}\n\nMohon info jadwal restocknya. Terima kasih!`;
+                    const variant = hasMasterDetail ? `\nWarna: ${master.color}\nKapasitas: ${storageLabel(master.storage_gb)}` : "";
+                    return `${greeting} Admin Ivalora Gadget\n\nSaya ingin bertanya kapan restock untuk:\n\n*${activeCatalog.display_name}*${variant}\n\nMohon info jadwal restocknya. Terima kasih!`;
                   })();
                   return (
                     <div className="space-y-3">
@@ -1035,6 +1061,7 @@ export default function ProductDetailPage() {
               )}
 
               {/* ② Pilih Warna — state-based, no navigation */}
+              {allColors.length > 0 && (
               <div className="space-y-2">
                 <p className="text-sm font-medium text-foreground">
                   Pilih warna: <span className="text-muted-foreground font-normal">{selectedColor}</span>
@@ -1060,6 +1087,7 @@ export default function ProductDetailPage() {
                   })}
                 </div>
               </div>
+              )}
 
               {/* ③ Pilih Kapasitas — state-based */}
               {allStorages.length > 0 && (
@@ -1118,7 +1146,9 @@ export default function ProductDetailPage() {
             <div className="lg:self-start">
               <div className="border border-border rounded-xl p-4 space-y-4 sticky top-20">
                 <p className="text-sm font-semibold text-foreground">Atur pembelian</p>
-                <p className="text-xs text-muted-foreground">{selectedColor} · {storageLabel(selectedStorage)}</p>
+                {hasMasterDetail && (
+                  <p className="text-xs text-muted-foreground">{selectedColor} · {storageLabel(selectedStorage)}</p>
+                )}
                 {!outOfStock && (
                   <div className="flex items-center gap-2 text-sm">
                     <div className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
@@ -1143,7 +1173,8 @@ export default function ProductDetailPage() {
                         const hour = new Date().getHours();
                         const greeting = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
                         const saleContext = activeCatalog?.is_flash_sale ? "\n(Produk ini termasuk Flash Sale)" : currentVariantHasSale ? `\n(Produk ini termasuk Discount Sale${saleCampaignName ? ` "${saleCampaignName}"` : ""})` : "";
-                        return `${greeting} Admin Ivalora Gadget\n\nSaya ingin bertanya kapan restock untuk:\n\n*${activeCatalog?.display_name}*\nWarna: ${selectedColor}\nKapasitas: ${storageLabel(selectedStorage)}${saleContext}\n\nMohon info jadwal restocknya. Terima kasih!`;
+                        const variant = hasMasterDetail ? `\nWarna: ${selectedColor}\nKapasitas: ${storageLabel(selectedStorage)}` : "";
+                        return `${greeting} Admin Ivalora Gadget\n\nSaya ingin bertanya kapan restock untuk:\n\n*${activeCatalog?.display_name}*${variant}${saleContext}\n\nMohon info jadwal restocknya. Terima kasih!`;
                       })())}`}
                       target="_blank"
                       rel="noopener noreferrer"

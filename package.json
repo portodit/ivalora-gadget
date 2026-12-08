@@ -15,7 +15,13 @@
     "local:seed": "node scripts/local-stack/tools/apply-local-seed.mjs",
     "local:apply-sql": "node scripts/local-stack/tools/apply-sql.mjs",
     "local:seed-stock": "node scripts/local-stack/tools/seed-local-stock.mjs",
-    "local:check-master": "node scripts/local-stack/tools/check-master-products-browser.mjs"
+    "local:seed:smtp": "node scripts/local-stack/tools/seed-smtp-profile.mjs",
+    "local:verify:smtp": "node scripts/local-stack/tools/verify-smtp.mjs",
+    "local:check-smtp-credentials": "node scripts/local-stack/tools/check-smtp-credentials.mjs",
+    "local:check-smtp-settings": "node scripts/local-stack/tools/check-smtp-settings-browser.mjs",
+    "local:check-master": "node scripts/local-stack/tools/check-master-products-browser.mjs",
+    "local:check-tradein-settings": "node scripts/local-stack/tools/check-tradein-settings-browser.mjs",
+    "local:test-tradein-settings-save": "node scripts/local-stack/tools/test-tradein-settings-save-browser.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

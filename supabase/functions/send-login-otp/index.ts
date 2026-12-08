@@ -1,11 +1,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendWithFailover } from "../_shared/smtp.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
+
+const OTP_SUBJECT = "Kode Verifikasi Login - Ivalora Gadget";
 
 function generateOtp(): string {
   const digits = "0123456789";
@@ -18,25 +21,8 @@ function generateOtp(): string {
   return otp;
 }
 
-async function sendEmailSmtp(to: string, otp: string): Promise<void> {
-  const smtpUser = Deno.env.get("SMTP_USER");
-  const smtpPass = Deno.env.get("SMTP_PASS");
-
-  // Stack lokal tidak punya server SMTP. Kode OTP tetap disimpan di user
-  // metadata, lalu ditampilkan di halaman login (hanya mode dev).
-  if (!smtpUser || !smtpPass) {
-    console.log(`[local] SMTP tidak dikonfigurasi, email OTP dilewati untuk ${to}`);
-    return;
-  }
-
-  const emailBody = [
-    `From: "Ivalora Gadget" <${smtpUser}>`,
-    `To: ${to}`,
-    `Subject: Kode Verifikasi Login - Ivalora Gadget`,
-    `MIME-Version: 1.0`,
-    `Content-Type: text/html; charset=UTF-8`,
-    ``,
-    `<!DOCTYPE html>
+function otpHtml(otp: string): string {
+  return `<!DOCTYPE html>
 <html>
 <head><meta charset="UTF-8"></head>
 <body style="font-family: Arial, sans-serif; background: #f5f5f5; padding: 32px;">
@@ -54,56 +40,31 @@ async function sendEmailSmtp(to: string, otp: string): Promise<void> {
     </div>
   </div>
 </body>
-</html>`,
-  ].join("\r\n");
+</html>`;
+}
 
-  // Encode to base64url
-  const encoder = new TextEncoder();
-  const encoded = btoa(String.fromCharCode(...encoder.encode(emailBody)))
-    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-  // Use Gmail API via OAuth2 — but simpler: use fetch to Gmail SMTP via Nodemailer-compatible approach
-  // Actually use direct SMTP via Deno TCP (Gmail port 587)
+/** Fallback lama: satu akun SMTP dari env var (SMTP_USER/SMTP_PASS). */
+async function sendViaEnv(to: string, otp: string, smtpUser: string, smtpPass: string): Promise<void> {
   const { SMTPClient } = await import("https://deno.land/x/denomailer@1.6.0/mod.ts");
-
   const client = new SMTPClient({
     connection: {
       hostname: "smtp.gmail.com",
       port: 465,
       tls: true,
-      auth: {
-        username: smtpUser,
-        password: smtpPass,
-      },
+      auth: { username: smtpUser, password: smtpPass },
     },
   });
 
-  await client.send({
-    from: `Ivalora Gadget <${smtpUser}>`,
-    to,
-    subject: "Kode Verifikasi Login - Ivalora Gadget",
-    html: `<!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"></head>
-<body style="font-family: Arial, sans-serif; background: #f5f5f5; padding: 32px;">
-  <div style="max-width: 480px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-    <div style="background: #18181b; padding: 24px 32px;">
-      <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.5px;">Ivalora Gadget RMS</h1>
-    </div>
-    <div style="padding: 32px;">
-      <h2 style="margin: 0 0 8px; font-size: 18px; color: #18181b;">Kode Verifikasi Login</h2>
-      <p style="color: #71717a; font-size: 14px; margin: 0 0 24px;">Gunakan kode berikut untuk masuk ke panel admin.</p>
-      <div style="background: #f4f4f5; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 24px;">
-        <span style="font-size: 40px; font-weight: 800; letter-spacing: 12px; color: #18181b; font-family: monospace;">${otp}</span>
-      </div>
-      <p style="color: #71717a; font-size: 13px; margin: 0;">Kode ini berlaku selama <strong>5 menit</strong>. Jangan bagikan kode ini kepada siapapun.</p>
-    </div>
-  </div>
-</body>
-</html>`,
-  });
-
-  await client.close();
+  try {
+    await client.send({
+      from: `Ivalora Gadget <${smtpUser}>`,
+      to,
+      subject: OTP_SUBJECT,
+      html: otpHtml(otp),
+    });
+  } finally {
+    await client.close();
+  }
 }
 
 serve(async (req) => {
@@ -178,12 +139,52 @@ serve(async (req) => {
       .update({ last_resend_at: new Date().toISOString() })
       .eq("id", user_id);
 
-    // Send email via Gmail SMTP
-    await sendEmailSmtp(email, otp);
-    console.log(`OTP sent to ${email} (expires ${expiresAt})`);
+    // Kirim email lewat profil SMTP (multi-akun + failover otomatis).
+    let emailSent = false;
+    let deliveredVia: string | undefined;
+    let warning: string | undefined;
+
+    const outcome = await sendWithFailover({
+      supabase,
+      to: email,
+      subject: OTP_SUBJECT,
+      html: otpHtml(otp),
+      fromName: "Ivalora Gadget",
+    });
+
+    if (outcome.ok) {
+      emailSent = true;
+      deliveredVia = outcome.profileLabel ?? undefined;
+    } else if (outcome.attempts === 0) {
+      // Tidak ada profil SMTP yang bisa dipakai → coba env var (konfigurasi lama).
+      const smtpUser = Deno.env.get("SMTP_USER");
+      const smtpPass = Deno.env.get("SMTP_PASS");
+      if (smtpUser && smtpPass) {
+        try {
+          await sendViaEnv(email, otp, smtpUser, smtpPass);
+          emailSent = true;
+          deliveredVia = smtpUser;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error("send-login-otp env fallback gagal:", msg);
+          warning = `Gagal mengirim email OTP: ${msg}`;
+        }
+      } else {
+        // Stack lokal tidak punya server SMTP. Kode OTP tetap disimpan di user
+        // metadata, lalu ditampilkan di halaman login (hanya mode dev).
+        console.log(`[local] SMTP tidak dikonfigurasi, email OTP dilewati untuk ${email}`);
+      }
+    } else {
+      // Semua profil gagal. Kode OTP tetap berlaku, tapi admin perlu tahu
+      // emailnya tidak sampai.
+      warning = `Gagal mengirim email OTP: ${outcome.error}`;
+      console.error("send-login-otp gagal di semua profil SMTP:", outcome.error);
+    }
+
+    console.log(`OTP sent to ${email} (expires ${expiresAt}) emailSent=${emailSent}`);
 
     return new Response(
-      JSON.stringify({ success: true, message: "OTP sent" }),
+      JSON.stringify({ success: true, message: "OTP sent", emailSent, deliveredVia, warning }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {

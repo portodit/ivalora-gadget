@@ -1,11 +1,13 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Settings, Bell, Globe, Database, Download, Loader2 } from "lucide-react";
+import { SmtpMailSettings } from "@/components/admin/SmtpMailSettings";
+import { Settings, Bell, Globe, Database, Download, Loader2, Mail, ChevronRight, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 
 export default function PengaturanPage() {
   const [exporting, setExporting] = useState(false);
+  const [smtpExpanded, setSmtpExpanded] = useState(false);
 
   const handleExportDatabase = async () => {
     setExporting(true);
@@ -30,7 +32,8 @@ export default function PengaturanPage() {
 
   return (
     <DashboardLayout pageTitle="Pengaturan">
-      <div className="max-w-2xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="max-w-4xl space-y-6">
         {/* Export Database */}
         <div className="bg-card border border-border rounded-lg p-6">
           <div className="flex items-center gap-3 mb-4">
@@ -80,10 +83,26 @@ export default function PengaturanPage() {
                 desc: "Bahasa Indonesia",
                 active: false,
               },
+              {
+                icon: Mail,
+                title: "SMTP Mail",
+                desc: "Kelola akun email pengirim & failover otomatis",
+                active: true,
+                onClick: () => setSmtpExpanded((open) => !open),
+                expandable: true,
+              },
             ].map((item) => (
-              <div
+              <button
                 key={item.title}
-                className="flex items-center justify-between p-4 border border-border rounded-lg"
+                type="button"
+                onClick={item.onClick}
+                disabled={!item.onClick}
+                aria-expanded={item.expandable ? smtpExpanded : undefined}
+                className={`w-full text-left flex items-center justify-between p-4 border border-border rounded-lg ${
+                  item.onClick
+                    ? "cursor-pointer hover:bg-muted/50 hover:border-foreground/20 transition-colors"
+                    : "cursor-default"
+                }`}
               >
                 <div className="flex items-center gap-3">
                   <item.icon className="w-4 h-4 text-muted-foreground" />
@@ -92,14 +111,30 @@ export default function PengaturanPage() {
                     <p className="text-xs text-muted-foreground">{item.desc}</p>
                   </div>
                 </div>
-                {item.active && (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-[hsl(var(--status-available-bg))] text-[hsl(var(--status-available-fg))] font-medium">
-                    Aktif
-                  </span>
-                )}
-              </div>
+                <div className="flex items-center gap-2">
+                  {item.active && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-[hsl(var(--status-available-bg))] text-[hsl(var(--status-available-fg))] font-medium">
+                      Aktif
+                    </span>
+                  )}
+                  {item.expandable ? (
+                    <ChevronDown
+                      className={`w-4 h-4 text-muted-foreground transition-transform ${smtpExpanded ? "rotate-180" : ""}`}
+                    />
+                  ) : (
+                    item.onClick && <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                  )}
+                </div>
+              </button>
             ))}
           </div>
+
+          {smtpExpanded && (
+            <div className="mt-4 pt-4 border-t border-border">
+              <SmtpMailSettings />
+            </div>
+          )}
+        </div>
         </div>
 
         <div className="text-center text-xs text-muted-foreground pt-4">

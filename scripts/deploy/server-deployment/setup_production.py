@@ -198,6 +198,7 @@ def main():
         ("get-recaptcha-sitekey",True),
         ("manage-customer",      False),
         ("send-login-otp",       False),
+        ("smtp-manage",          False),
         ("verify-login-otp",     False),
     ]
 

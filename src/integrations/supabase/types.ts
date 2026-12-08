@@ -1839,6 +1839,142 @@ export type Database = {
         }
         Relationships: []
       }
+      smtp_credentials: {
+        Row: {
+          app_password: string
+          created_at: string
+          profile_id: string
+          updated_at: string
+        }
+        Insert: {
+          app_password: string
+          created_at?: string
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          app_password?: string
+          created_at?: string
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "smtp_credentials_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "smtp_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      smtp_profiles: {
+        Row: {
+          cooldown_until: string | null
+          created_at: string
+          daily_limit: number
+          email: string
+          host: string
+          id: string
+          is_active: boolean
+          label: string
+          last_error: string | null
+          last_used_at: string | null
+          notes: string | null
+          port: number
+          priority: number
+          status: string
+          updated_at: string
+          use_tls: boolean
+          used_count: number
+          window_minutes: number
+          window_started_at: string | null
+        }
+        Insert: {
+          cooldown_until?: string | null
+          created_at?: string
+          daily_limit?: number
+          email: string
+          host?: string
+          id?: string
+          is_active?: boolean
+          label: string
+          last_error?: string | null
+          last_used_at?: string | null
+          notes?: string | null
+          port?: number
+          priority?: number
+          status?: string
+          updated_at?: string
+          use_tls?: boolean
+          used_count?: number
+          window_minutes?: number
+          window_started_at?: string | null
+        }
+        Update: {
+          cooldown_until?: string | null
+          created_at?: string
+          daily_limit?: number
+          email?: string
+          host?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          last_error?: string | null
+          last_used_at?: string | null
+          notes?: string | null
+          port?: number
+          priority?: number
+          status?: string
+          updated_at?: string
+          use_tls?: boolean
+          used_count?: number
+          window_minutes?: number
+          window_started_at?: string | null
+        }
+        Relationships: []
+      }
+      smtp_send_logs: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          id: string
+          profile_id: string | null
+          profile_label: string | null
+          recipient: string
+          status: string
+          subject: string | null
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          profile_id?: string | null
+          profile_label?: string | null
+          recipient: string
+          status: string
+          subject?: string | null
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          profile_id?: string | null
+          profile_label?: string | null
+          recipient?: string
+          status?: string
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "smtp_send_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "smtp_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_status_labels: {
         Row: {
           color_hue: number
@@ -2401,74 +2537,275 @@ export type Database = {
           },
         ]
       }
+      trade_in_parameters: {
+        Row: {
+          description: string | null
+          key: string
+          label: string
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          description?: string | null
+          key: string
+          label: string
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          description?: string | null
+          key?: string
+          label?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: []
+      }
+      trade_in_battery_bands: {
+        Row: {
+          id: string
+          label: string
+          max_bh: number | null
+          min_bh: number
+          percent: number
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          label: string
+          max_bh?: number | null
+          min_bh: number
+          percent: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          label?: string
+          max_bh?: number | null
+          min_bh?: number
+          percent?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trade_in_completeness: {
+        Row: {
+          key: string
+          kind: string
+          label: string
+          sort_order: number
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          key: string
+          kind: string
+          label: string
+          sort_order?: number
+          updated_at?: string
+          value?: number
+        }
+        Update: {
+          key?: string
+          kind?: string
+          label?: string
+          sort_order?: number
+          updated_at?: string
+          value?: number
+        }
+        Relationships: []
+      }
+      trade_in_deductions: {
+        Row: {
+          amount: number
+          id: string
+          part_key: string
+          seri: string
+          updated_at: string
+        }
+        Insert: {
+          amount?: number
+          id?: string
+          part_key: string
+          seri: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          id?: string
+          part_key?: string
+          seri?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trade_in_physical_grades: {
+        Row: {
+          deduction: number
+          grade: string
+          label: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          deduction?: number
+          grade: string
+          label: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          deduction?: number
+          grade?: string
+          label?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trade_in_price_master: {
+        Row: {
+          created_at: string
+          harga_jual: number | null
+          id: string
+          is_active: boolean
+          seri: string
+          source: string
+          storage: string
+          tipe: string
+          trade_in_override: number | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          harga_jual?: number | null
+          id?: string
+          is_active?: boolean
+          seri: string
+          source?: string
+          storage: string
+          tipe: string
+          trade_in_override?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          harga_jual?: number | null
+          id?: string
+          is_active?: boolean
+          seri?: string
+          source?: string
+          storage?: string
+          tipe?: string
+          trade_in_override?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       trade_in_requests: {
         Row: {
           answers: Json
           battery_health: number | null
+          battery_is_original: boolean | null
+          bought_at_ivalora: boolean | null
           created_at: string
           customer_email: string | null
           customer_name: string
           customer_phone: string
+          device_turns_on: boolean | null
+          estimate_amount: number | null
+          estimate_detail: Json
+          estimate_range_high: number | null
+          estimate_range_low: number | null
+          estimate_status: string | null
           finding_count: number
           findings: Json
           has_original_box: boolean | null
+          has_original_charger: boolean | null
           id: string
           imei1: string | null
           imei2: string | null
           icloud_status: string | null
           model: string
           notes: string | null
+          physical_grade: string | null
           product_type: string
           purpose: string | null
           status: string
           updated_at: string
           user_id: string | null
           warranty_type: string | null
+          warranty_active: boolean | null
         }
         Insert: {
           answers?: Json
           battery_health?: number | null
+          battery_is_original?: boolean | null
+          bought_at_ivalora?: boolean | null
           created_at?: string
           customer_email?: string | null
           customer_name: string
           customer_phone: string
+          device_turns_on?: boolean | null
+          estimate_amount?: number | null
+          estimate_detail?: Json
+          estimate_range_high?: number | null
+          estimate_range_low?: number | null
+          estimate_status?: string | null
           finding_count?: number
           findings?: Json
           has_original_box?: boolean | null
+          has_original_charger?: boolean | null
           id?: string
           imei1?: string | null
           imei2?: string | null
           icloud_status?: string | null
           model: string
           notes?: string | null
+          physical_grade?: string | null
           product_type?: string
           purpose?: string | null
           status?: string
           updated_at?: string
           user_id?: string | null
+          warranty_active?: boolean | null
           warranty_type?: string | null
         }
         Update: {
           answers?: Json
           battery_health?: number | null
+          battery_is_original?: boolean | null
+          bought_at_ivalora?: boolean | null
           created_at?: string
           customer_email?: string | null
           customer_name?: string
           customer_phone?: string
+          device_turns_on?: boolean | null
+          estimate_amount?: number | null
+          estimate_detail?: Json
+          estimate_range_high?: number | null
+          estimate_range_low?: number | null
+          estimate_status?: string | null
           finding_count?: number
           findings?: Json
           has_original_box?: boolean | null
+          has_original_charger?: boolean | null
           id?: string
           imei1?: string | null
           imei2?: string | null
           icloud_status?: string | null
           model?: string
           notes?: string | null
+          physical_grade?: string | null
           product_type?: string
           purpose?: string | null
           status?: string
           updated_at?: string
           user_id?: string | null
+          warranty_active?: boolean | null
           warranty_type?: string | null
         }
         Relationships: []
@@ -2743,6 +3080,12 @@ export type Database = {
       }
     }
     Functions: {
+      estimate_trade_in: {
+        Args: {
+          p_input: Json
+        }
+        Returns: Json
+      }
       add_accessory_stock: {
         Args: {
           p_master_product_id: string
@@ -2793,6 +3136,31 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      smtp_claim_profile: { Args: never; Returns: Json }
+      smtp_log_send: {
+        Args: {
+          p_profile_id: string | null
+          p_profile_label: string | null
+          p_recipient: string
+          p_subject: string | null
+          p_status: string
+          p_error?: string | null
+        }
+        Returns: undefined
+      }
+      smtp_report_result: {
+        Args: {
+          p_profile_id: string
+          p_success: boolean
+          p_error?: string | null
+          p_limit_hit?: boolean
+        }
+        Returns: undefined
+      }
+      smtp_reset_usage: {
+        Args: { p_profile_id: string }
+        Returns: undefined
       }
     }
     Enums: {

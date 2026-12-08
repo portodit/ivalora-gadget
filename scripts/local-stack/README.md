@@ -57,16 +57,18 @@ yang tidak ada secara default di Postgres biasa.
 ## Login OTP tanpa SMTP
 
 Stack lokal tidak punya server email, jadi `send-login-otp` **tidak** mengirim email:
-kalau `SMTP_USER`/`SMTP_PASS` tidak diset, fungsi hanya menyimpan kode 6 digit di
-`auth.users.raw_user_meta_data.login_otp` (beserta `login_otp_expires`).
+kalau tidak ada profil SMTP di DB dan `SMTP_USER`/`SMTP_PASS` juga tidak diset, fungsi
+hanya menyimpan kode 6 digit di `auth.users.raw_user_meta_data.login_otp` (beserta
+`login_otp_expires`).
 
 Di mode dev (`npm run dev`), `AdminLoginPage` membaca kode itu lewat
 `supabase.auth.getUser()` lalu **menampilkannya langsung di halaman OTP** (kotak
 kuning) dan otomatis mengisi 6 kotak input. Di build produksi blok itu tidak
 dirender sama sekali — `import.meta.env.DEV` jadi gate-nya.
 
-Kalau env edge function punya `SMTP_USER`/`SMTP_PASS`, email dikirim seperti biasa
-dan kode tidak lagi ditampilkan di layar.
+Kalau ada profil SMTP aktif (lihat bagian di bawah) atau env edge function punya
+`SMTP_USER`/`SMTP_PASS`, email dikirim seperti biasa dan kode tidak lagi ditampilkan
+di layar.
 
 Uji alurnya:
 
@@ -76,6 +78,50 @@ node scripts/local-stack/tools/test-otp-browser.mjs # Chrome headless via CDP
 ```
 
 Keduanya tidak mencetak nilai kodenya.
+
+## Multi-akun SMTP + failover otomatis
+
+Setiap akun Gmail punya kuota kirim harian, jadi aplikasi bisa memakai lebih dari
+satu akun. Kelolanya di **Pengaturan → SMTP Mail** (`/admin/pengaturan`).
+
+| Konsep | Arti |
+| --- | --- |
+| Profil | Satu akun email pengirim: alamat, app password, host, port, batas kirim |
+| Batas kirim | Berapa email yang boleh dikirim per jendela kuota (`daily_limit`) |
+| Jendela kuota | Durasi jendela dalam menit (`window_minutes`, default 1440 = 24 jam) |
+| Prioritas | Makin kecil, makin dulu dipakai (`priority`) |
+
+Saat email dikirim, `smtp_claim_profile()` mengunci satu slot kuota secara atomik
+(`FOR UPDATE SKIP LOCKED`), jadi dua permintaan bersamaan tidak memakai slot yang
+sama. Kalau Gmail menolak dengan error kuota (`4.7.28` / `5.7.28`), profil ditandai
+`limited`, `cooldown_until` diisi sampai jendela kuota berikutnya, dan sistem
+otomatis mencoba profil berikutnya. Error lain (kredensial salah, jaringan) ditandai
+`error` dengan cooldown 15 menit.
+
+Jendela kuota yang sudah habis otomatis direset: counter kembali ke 0, status kembali
+`active`, dan profil bisa dipakai lagi. UI menampilkan hitung mundur "Kuota terisi
+lagi dalam ..." per profil.
+
+App password disimpan di tabel `smtp_credentials` yang hanya bisa diakses
+`service_role` — semua operasi lewat edge function `smtp-manage`, jadi password
+tidak pernah sampai ke browser.
+
+Seed profil pertama (kredensial lewat env var, tidak masuk repo):
+
+```bash
+SMTP_PROFILE_EMAIL=akun@gmail.com \
+SMTP_PROFILE_PASSWORD=app-password \
+SMTP_PROFILE_LABEL="Gmail Utama" \
+node scripts/local-stack/tools/seed-smtp-profile.mjs
+```
+
+Uji:
+
+```bash
+node scripts/local-stack/tools/verify-smtp.mjs             # logika kuota + failover
+node scripts/local-stack/tools/check-smtp-credentials.mjs  # cek app password (tanpa kirim email)
+node scripts/local-stack/tools/check-smtp-settings-browser.mjs # cek halaman di Chrome headless
+```
 
 ## Isi folder
 
@@ -95,6 +141,10 @@ Keduanya tidak mencetak nilai kodenya.
 | `tools/compare-schema.mjs` | bandingkan schema DB lokal vs `types.ts` |
 | `tools/test-otp.mjs` | uji alur OTP lewat HTTP (baca OTP dari metadata) |
 | `tools/test-otp-browser.mjs` | uji alur OTP di Chrome headless sampai masuk dashboard |
+| `tools/seed-smtp-profile.mjs` | buat/update satu profil SMTP (kredensial dari env var) |
+| `tools/verify-smtp.mjs` | uji logika kuota + failover tanpa kirim email |
+| `tools/check-smtp-credentials.mjs` | cek app password profil SMTP (AUTH saja, tanpa kirim email) |
+| `tools/check-smtp-settings-browser.mjs` | cek halaman Pengaturan > SMTP Mail di Chrome headless |
 | `../local-supabase/` | workdir bayangan untuk `supabase start` (junction ke `supabase/functions`) |
 
 ## Seed produk lokal
