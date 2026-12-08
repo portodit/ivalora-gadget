@@ -38,11 +38,24 @@ Write-Host '== 2/4 Supabase stack (Postgres/PostgREST/GoTrue/Storage/Edge Functi
   }
 
 Write-Host '== 3/4 Migrasi + seed =='
+# Postgres container butuh beberapa detik setelah start; query sebelum siap
+# gagal dengan "the database system is starting up".
+Write-Host '  menunggu Postgres siap...'
+$env:PGPASSWORD = 'postgres'
+$psql = (Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+$dbReady = $false
+for ($i = 0; $i -lt 60; $i++) {
+  & $psql -w -t -A -h 127.0.0.1 -p 54922 -U postgres -d postgres -c 'select 1;' 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) { $dbReady = $true; break }
+  Start-Sleep -Seconds 3
+}
+if (-not $dbReady) { throw 'Postgres tidak siap dalam 3 menit' }
+Write-Host '  Postgres siap'
+
 if ($SkipMigrations) {
   Write-Host '  dilewati (--SkipMigrations)'
 } else {
   $env:PGPASSWORD = 'postgres'
-  $psql = (Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
   $hasSchema = (& $psql -w -t -A -h 127.0.0.1 -p 54922 -U postgres -d postgres -c "select count(*) from information_schema.tables where table_schema='public';" 2>$null | Out-String).Trim()
   if ($hasSchema -eq '0') {
     & (Join-Path $projectRoot 'scripts\local-db\apply-local-stack-migrations.ps1')

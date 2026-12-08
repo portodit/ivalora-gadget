@@ -28,6 +28,14 @@ $accounts = @(
 
 $headers = @{ apikey = $serviceKey; Authorization = "Bearer $serviceKey"; 'Content-Type' = 'application/json' }
 
+# GoTrue versi baru membalas daftar user sebagai objek { users: [...] };
+# versi lama membalas array langsung. Ambil array-nya sekali di sini.
+function Get-AdminUsers {
+  $resp = Invoke-RestMethod -Uri "$api/auth/v1/admin/users" -Headers $headers -Method Get -ErrorAction Stop
+  if ($resp.users) { return $resp.users }
+  return $resp
+}
+
 foreach ($acc in $accounts) {
   $body = @{
     email = $acc.email
@@ -37,8 +45,7 @@ foreach ($acc in $accounts) {
   } | ConvertTo-Json -Depth 4
 
   try {
-    $existing = Invoke-RestMethod -Uri "$api/auth/v1/admin/users" -Headers $headers -Method Get -ErrorAction Stop |
-      Where-Object { $_.email -eq $acc.email }
+    $existing = Get-AdminUsers | Where-Object { $_.email -eq $acc.email } | Select-Object -First 1
   } catch { $existing = $null }
 
   if ($existing) {
@@ -48,9 +55,20 @@ foreach ($acc in $accounts) {
     ) | Out-Null
     Write-Host "user sudah ada, password di-reset: $($acc.email)"
   } else {
-    $created = Invoke-RestMethod -Uri "$api/auth/v1/admin/users" -Headers $headers -Method Post -Body $body -ErrorAction Stop
-    $uid = $created.id
-    Write-Host "user dibuat: $($acc.email)"
+    try {
+      $created = Invoke-RestMethod -Uri "$api/auth/v1/admin/users" -Headers $headers -Method Post -Body $body -ErrorAction Stop
+      $uid = $created.id
+      Write-Host "user dibuat: $($acc.email)"
+    } catch {
+      # racing/duplikat: ambil user yang sudah ada lalu reset password-nya
+      $existing = Get-AdminUsers | Where-Object { $_.email -eq $acc.email } | Select-Object -First 1
+      if (-not $existing) { throw }
+      $uid = $existing.id
+      Invoke-RestMethod -Uri "$api/auth/v1/admin/users/$uid" -Headers $headers -Method Put -Body (
+        @{ password = $acc.password; email_confirm = $true; user_metadata = @{ full_name = $acc.name } } | ConvertTo-Json -Depth 4
+      ) | Out-Null
+      Write-Host "user sudah ada, password di-reset: $($acc.email)"
+    }
   }
 
   # Lengkapi tabel aplikasi
